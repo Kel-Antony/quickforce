@@ -1,5 +1,5 @@
-import { launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
-import { getAllOrgMetadata, listOrgs, SalesforceOrg } from "./sfdx";
+import { launchCommand, LaunchType, LocalStorage, showToast, Toast } from "@raycast/api";
+import { escapeSoqlString, getAllOrgMetadata, getConnection, isSalesforceId, listOrgs, SalesforceOrg } from "./sfdx";
 
 /**
  * Shared helpers for widgets: pick which org a widget reads from, and turn
@@ -49,6 +49,29 @@ export async function resolveWidgetOrg(preferredOrg?: string): Promise<WidgetOrg
   return { org, target, label: metadata[org.username]?.label || target };
 }
 
+const CURRENT_USER_ID_KEY_PREFIX = "current-user-id:";
+
+/**
+ * The signed-in Salesforce user's ID for an org, for queries such as "my tasks".
+ * Cached in LocalStorage per username (`current-user-id:<username>`), since it never changes for a login.
+ * @param target alias or username to connect with (WidgetOrg.target)
+ * @param username the org's login username (WidgetOrg.org.username)
+ */
+export async function getCurrentUserId(target: string, username: string): Promise<string> {
+  const key = `${CURRENT_USER_ID_KEY_PREFIX}${username}`;
+  const cached = await LocalStorage.getItem<string>(key);
+  if (cached && isSalesforceId(cached)) return cached;
+
+  const conn = await getConnection(target);
+  const result = await conn.query<{ Id: string }>(
+    `SELECT Id FROM User WHERE Username = '${escapeSoqlString(username)}' LIMIT 1`,
+  );
+  const id = result.records[0]?.Id;
+  if (!id) throw new Error(`Couldn't find the Salesforce user ${username}`);
+  await LocalStorage.setItem(key, id);
+  return id;
+}
+
 /** Classify any thrown value so a widget can show the right empty state. */
 export function classifyWidgetError(error: unknown): WidgetErrorKind {
   if (error instanceof WidgetOrgError) return error.kind;
@@ -70,15 +93,15 @@ export function describeWidgetError(error: unknown, preferredOrg?: string): { ti
     case "no-org":
       return {
         title: "No default org",
-        subtitle: "Set one in Manage Salesforce Orgs, or pick an org in widget settings",
+        subtitle: "Set one in Manage Orgs",
       };
     case "org-not-found":
       return {
         title: `Org "${preferredOrg?.trim() ?? ""}" not found`,
-        subtitle: "Check the org alias in widget settings",
+        subtitle: "Check widget settings",
       };
     case "auth-expired":
-      return { title: "Org login expired", subtitle: "Log in again from Manage Salesforce Orgs" };
+      return { title: "Org login expired", subtitle: "Log in again in Manage Orgs" };
     case "offline":
       return { title: "Can't reach Salesforce", subtitle: "Check your connection" };
     default:

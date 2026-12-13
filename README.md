@@ -1,6 +1,6 @@
 # QuickForce
 
-Keyboard-driven Salesforce toolkit for developers and admins. Seven commands and two widgets covering the most common org management, data access, and admin tasks, all without opening a browser.
+Keyboard-driven Salesforce toolkit for developers and admins. Eight commands and five widgets covering the most common org management, data access, and admin tasks, all without opening a browser.
 
 ## Screenshots
 
@@ -66,7 +66,7 @@ Scratch org expiration dates are shown automatically when detected.
 Pulls org limits, current user info, and installed packages for any org. Each section loads independently, so a failed API call in one area does not block the rest.
 
 - API limits with color-coded usage (green below 70%, orange 70-89%, red 90%+)
-- Org edition and type (Production, Sandbox, Scratch)
+- Org edition and type (Production, Sandbox, Scratch, Developer Edition)
 - Current user profile and role
 - All installed managed and unmanaged packages
 
@@ -119,9 +119,9 @@ Search users by name, email, or username. View login history and run admin actio
 
 ### Setup Quick Links
 
-Jump to any Salesforce Setup page without clicking through menus. Over 40 pages pre-configured across eight categories.
+Jump to any Salesforce Setup page without clicking through menus. 34 pages pre-configured across ten categories.
 
-**Categories:** Administration, Objects and Fields, Automation, Security, Development, Integrations, Data Management, Company Settings
+**Categories:** Administration, Objects and Fields, Automation, Security, Development, Integrations, Data Management, Email Administration, Company Settings, Apps
 
 - Search by page name or keyword
 - Pin pages you access often
@@ -139,6 +139,10 @@ Jump to any Salesforce Setup page without clicking through menus. Over 40 pages 
 
 Create common Salesforce records without opening a browser. Supports Lead, Contact, Account, Opportunity, Case, and Task. Required fields are validated before submission, and the last 20 created records are tracked for quick reference.
 
+### Pending Approvals
+
+Approval requests waiting on you or your queues, oldest first. Approve or reject in one keystroke, or add a comment first (a reason is required when rejecting with a comment). Every decision asks for confirmation before it's sent. Flow-based approvals are listed too, and open in Salesforce to decide.
+
 ---
 
 ## Widgets
@@ -147,13 +151,31 @@ Widgets show at the top of Raycast's root search when the search bar is empty. A
 
 ### Org Health
 
-Failed Apex jobs from the last 24 hours, including batches where some chunks failed, or a green "No failed jobs in 24h" when all is well. If Salesforce reports an incident or upcoming maintenance for your org's instance, an alert appears at the top, linking to Salesforce Trust. Click a job to open Apex Jobs in Setup, or copy its error.
+Your org at a glance, as rings: failed Apex jobs from the last 24 hours (red with a count, or a green check when all is well), daily API calls used, how many Setup changes people made today, and data and file storage used. Rings turn orange at 70% and red at 90%. If Salesforce reports an incident or upcoming maintenance for your org's instance, a warning ring comes first, linking to Salesforce Trust. It still shows when your org itself can't be reached during an outage, next to an "Org unreachable" ring. Click a ring to open Apex Jobs, Setup Audit Trail or the matching Setup page. Hover the Setup changes ring to see the latest three and who made them. Rings are ranked by how serious they are (an outage, failed jobs or a nearly full limit first, then warnings, then today's Setup changes), so a small card, which shows one ring at a time, leads with the most urgent.
 
-### Recent Changes
+### My Day
 
-The latest Setup Audit Trail changes and deployments, newest first. Your own changes show without a name, so changes made by teammates or by an agent's integration user stand out. Hover a change to see its full description. Click to open Setup Audit Trail or Deployment Status.
+Your overdue and due-today tasks and today's events, in one card: overdue tasks first in red, then events by time, then today's tasks. Click to open the record, signed in. **Mark Complete** closes a task after asking you to confirm.
 
-Both widgets only read from your org, and refresh about every 15 minutes while Raycast is closed. Recent Changes needs the "View Setup and Configuration" permission.
+### Pinned Report
+
+The totals of any report you choose: pipeline, case backlog, lead volume, anything you already have a report for. Paste the report's ID or link into the widget's **Report** setting. Summary reports also show their top groups. Each refresh runs the report, which counts towards your org's report usage (at most four runs an hour while Raycast is closed).
+
+### Pending Approvals
+
+Approval requests waiting on you, oldest first. Approve or Reject straight from the card, after a confirmation, or choose **Approve with Comment** or **Reject with Comment** to open the Pending Approvals command with a comment box.
+
+### My Cases
+
+Your open cases, marked with speech bubbles: breached service milestones first in red, then escalated ones and those due within two hours in orange, then the oldest. The right side shows the time left on the next milestone, or the case's age if your org doesn't use milestones. Click to open the case. **Close Case** sets it to your org's closed status after asking you to confirm.
+
+### My Deals
+
+Your open opportunities closing this month, marked with coins: past-due ones first in red and those closing this week in blue, each with its amount. Click to open the opportunity. **Push Close Date 1 Week** moves the close date a week out after asking you to confirm.
+
+When a card shows several rows, right-click it and pick the action, then the record: Close Case, Push Close Date, Mark Complete, Approve and Reject each list the records on the card.
+
+All widgets refresh about every 15 minutes while Raycast is closed. Org Health and Pinned Report only read from your org. My Day, My Cases, My Deals and Pending Approvals only change something when you click Mark Complete, Close Case, Push Close Date, Approve or Reject and confirm. Org Health's failed jobs and Setup changes need the "View Setup and Configuration" permission.
 
 ---
 

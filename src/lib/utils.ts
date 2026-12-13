@@ -82,3 +82,20 @@ export function formatRelativeTime(iso: string, now = Date.now(), suffix = " ago
   if (days < 7) return `${days}d${suffix}`;
   return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
+
+/** Thrown by {@link withTimeout}. Its message contains "ETIMEDOUT", so widgets treat it as a connection problem. */
+export class TimeoutError extends Error {
+  constructor(what: string) {
+    super(`${what} timed out (ETIMEDOUT)`);
+    this.name = "TimeoutError";
+  }
+}
+
+/** Reject with a {@link TimeoutError} if `promise` hasn't settled within `ms`. Widgets use it to stay inside Raycast's 30-second limit. */
+export function withTimeout<T>(promise: PromiseLike<T>, ms: number, what: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TimeoutError(what)), ms);
+  });
+  return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+}

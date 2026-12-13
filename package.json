@@ -69,6 +69,12 @@
       "mode": "view"
     },
     {
+      "name": "pending-approvals",
+      "title": "Pending Approvals",
+      "description": "Approve or reject Salesforce approval requests waiting on you, with an optional comment",
+      "mode": "view"
+    },
+    {
       "name": "menu-bar-limits",
       "title": "Org Limits in Menu Bar",
       "description": "Show your default org's API and storage limits in the menu bar (enable when needed)",
@@ -80,7 +86,7 @@
     {
       "name": "org-health",
       "title": "Org Health",
-      "description": "Failed Apex jobs in the last 24 hours, with an alert when Salesforce reports an incident or maintenance for your org",
+      "description": "Failed Apex jobs in the last 24 hours, API calls, today's Setup changes and storage used, with an alert when Salesforce reports an incident or maintenance for your org",
       "interval": "15m",
       "preferences": [
         {
@@ -94,15 +100,95 @@
       ]
     },
     {
-      "name": "recent-changes",
-      "title": "Recent Changes",
-      "description": "The latest Setup changes and deployments in your org, and who made them",
+      "name": "my-day",
+      "title": "My Day",
+      "description": "Your overdue and due-today Salesforce tasks and today's events, with Mark Complete",
       "interval": "15m",
       "preferences": [
         {
           "name": "org",
           "title": "Org",
-          "description": "Alias or username of the org to watch. Leave blank to use your sf CLI default org.",
+          "description": "Alias or username of the org to use. Leave blank to use your sf CLI default org.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "Default org"
+        }
+      ]
+    },
+    {
+      "name": "pinned-report",
+      "title": "Pinned Report",
+      "description": "The totals of any Salesforce report you choose, such as pipeline or open cases",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "org",
+          "title": "Org",
+          "description": "Alias or username of the org to use. Leave blank to use your sf CLI default org.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "Default org"
+        },
+        {
+          "name": "report",
+          "title": "Report",
+          "description": "The report's ID (starts with 00O) or its Lightning URL",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "00O… or report URL"
+        },
+        {
+          "name": "label",
+          "title": "Main Number Label",
+          "description": "Optional name for the first number on the card. Leave blank to use the report column name.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "e.g. Open Pipeline"
+        }
+      ]
+    },
+    {
+      "name": "approvals",
+      "title": "Pending Approvals",
+      "description": "Approval requests waiting on you, with Approve and Reject",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "org",
+          "title": "Org",
+          "description": "Alias or username of the org to use. Leave blank to use your sf CLI default org.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "Default org"
+        }
+      ]
+    },
+    {
+      "name": "my-cases",
+      "title": "My Cases",
+      "description": "Your open Cases, with breached and escalated ones first",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "org",
+          "title": "Org",
+          "description": "Alias or username of the org to use. Leave blank to use your sf CLI default org.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "Default org"
+        }
+      ]
+    },
+    {
+      "name": "my-deals",
+      "title": "My Deals",
+      "description": "Your open Opportunities closing this month, with past-due ones first",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "org",
+          "title": "Org",
+          "description": "Alias or username of the org to use. Leave blank to use your sf CLI default org.",
           "type": "textfield",
           "required": false,
           "placeholder": "Default org"

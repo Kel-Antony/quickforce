@@ -1,14 +1,16 @@
 import { LocalStorage } from "@raycast/api";
 import { getConnection } from "./sfdx";
 import { getTrustAlerts, TrustAlert } from "./trust";
+import { withTimeout } from "./utils";
 
 /**
- * Org health data: failed async Apex jobs and Salesforce Trust alerts for the org's instance.
+ * Org health data: failed async Apex jobs, API and storage limits, today's Setup changes, and Salesforce Trust
+ * alerts for the org's instance.
  * Read-only queries; the only write is caching the org's instance name in LocalStorage.
  */
 
-// Widget runs must finish well under 30 s: connect (<= 8 s) + jobs query (<= 10 s) in series,
-// with the whole Trust lookup (<= 8 s) running alongside the jobs query.
+// Widget runs must finish well under 30 s: connect (<= 8 s), then the jobs query, the limits request and the
+// Setup changes queries (<= 10 s each) and the whole Trust lookup (<= 8 s), all running alongside each other.
 const CONNECT_TIMEOUT_MS = 8000;
 const QUERY_TIMEOUT_MS = 10000;
 const TRUST_FETCH_TIMEOUT_MS = 5000;
@@ -30,8 +32,40 @@ export interface FailedApexJob {
   completedDate: string;
 }
 
+/** One limit from the REST /limits resource, as used and max. */
+export interface LimitReading {
+  used: number;
+  max: number;
+}
+
+export interface OrgLimitReadings {
+  api?: LimitReading;
+  dataStorage?: LimitReading;
+  fileStorage?: LimitReading;
+}
+
+/** One Setup Audit Trail entry. */
+export interface SetupChange {
+  display: string;
+  createdBy?: string;
+  /** ISO datetime. */
+  createdDate: string;
+}
+
+export interface SetupChangesToday {
+  count: number;
+  /** Newest first, at most three. */
+  latest: SetupChange[];
+}
+
 export interface OrgHealth {
   failedJobs: FailedApexJob[];
+  /** Set when the jobs query failed (for example no access); the limits may still be there. */
+  jobsError?: unknown;
+  /** Undefined when /limits couldn't be read. */
+  limits?: OrgLimitReadings;
+  /** Undefined when the Setup Audit Trail couldn't be read (it needs "View Setup and Configuration"). */
+  setupChanges?: SetupChangesToday;
   /** Salesforce instance, e.g. "NA224". Undefined if it couldn't be determined. */
   instanceName?: string;
   /** Empty when there are no alerts or Trust couldn't be reached. */
@@ -46,12 +80,21 @@ export class ApexJobsAccessError extends Error {
   }
 }
 
-function withTimeout<T>(promise: PromiseLike<T>, ms: number, what: string): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${what} timed out (ETIMEDOUT)`)), ms);
-  });
-  return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+/**
+ * The org couldn't be read (connecting failed, or both the jobs and the limits did), with whatever Salesforce
+ * Trust reported for the org's instance. During a Salesforce outage the org is unreachable but Trust still
+ * answers, so the widget can still show the incident. The message is the original error's, so the usual
+ * error classification works on it; `orgError` is the original error.
+ */
+export class OrgHealthUnavailableError extends Error {
+  constructor(
+    readonly orgError: unknown,
+    readonly trustAlerts: TrustAlert[],
+    readonly instanceName?: string,
+  ) {
+    super(orgError instanceof Error ? orgError.message : String(orgError));
+    this.name = "OrgHealthUnavailableError";
+  }
 }
 
 function connect(target: string) {
@@ -178,17 +221,105 @@ export async function getOrgTrustAlerts(
   }
 }
 
-/** Failed jobs and Trust alerts, fetched in parallel. Only the jobs query can throw. */
+type LimitsResponse = Record<string, { Max?: number; Remaining?: number } | undefined>;
+
+function readLimit(limits: LimitsResponse, name: string): LimitReading | undefined {
+  const limit = limits[name];
+  if (!limit || typeof limit.Max !== "number" || typeof limit.Remaining !== "number" || limit.Max <= 0) {
+    return undefined;
+  }
+  return { used: Math.max(0, limit.Max - limit.Remaining), max: limit.Max };
+}
+
+/** Daily API requests and data and file storage, from the REST /limits resource. */
+export async function getOrgLimitReadings(target: string): Promise<OrgLimitReadings> {
+  const conn = await connect(target);
+  const limits = await withTimeout(conn.request<LimitsResponse>("/limits"), QUERY_TIMEOUT_MS, "Limits request");
+  return {
+    api: readLimit(limits, "DailyApiRequests"),
+    dataStorage: readLimit(limits, "DataStorageMB"),
+    fileStorage: readLimit(limits, "FileStorageMB"),
+  };
+}
+
+// Skip changes Salesforce makes itself: release tasks and limit changes come from a hidden internal user
+// (CreatedBy.Name is null), and recalculations from Automated Process. Integration users that agents act
+// through are real users and stay in. TODAY is the running user's day, in their time zone.
+const SETUP_CHANGES_TODAY_FILTER =
+  "WHERE CreatedDate = TODAY AND CreatedBy.Name != null AND CreatedBy.UserType != 'AutomatedProcess'";
+
+interface SetupAuditTrailRecord {
+  Action?: string | null;
+  Display?: string | null;
+  CreatedDate: string;
+  CreatedBy?: { Name?: string | null } | null;
+}
+
+/** How many Setup changes people made today, with the latest three for the tooltip. */
+export async function getSetupChangesToday(target: string): Promise<SetupChangesToday> {
+  const conn = await connect(target);
+  const [count, latest] = await Promise.all([
+    withTimeout(
+      conn.query(`SELECT COUNT() FROM SetupAuditTrail ${SETUP_CHANGES_TODAY_FILTER}`),
+      QUERY_TIMEOUT_MS,
+      "Setup changes count",
+    ),
+    withTimeout(
+      conn.query<SetupAuditTrailRecord>(
+        `SELECT Action, Display, CreatedDate, CreatedBy.Name FROM SetupAuditTrail ${SETUP_CHANGES_TODAY_FILTER} ` +
+          "ORDER BY CreatedDate DESC LIMIT 3",
+      ),
+      QUERY_TIMEOUT_MS,
+      "Setup changes query",
+    ),
+  ]);
+  return {
+    count: count.totalSize,
+    latest: latest.records.map((r) => ({
+      display: r.Display?.replace(/\s+/g, " ").trim() || r.Action || "Setup change",
+      createdBy: r.CreatedBy?.Name?.trim() || undefined,
+      createdDate: r.CreatedDate,
+    })),
+  };
+}
+
+/**
+ * Failed jobs, limits, Setup changes and Trust alerts, fetched in parallel. One failing part doesn't hide the
+ * others. It throws {@link OrgHealthUnavailableError}, carrying the Trust alerts, when connecting fails or both
+ * the jobs and the limits fail. Trust is asked independently of the org, using the cached instance name.
+ */
 export async function getOrgHealth(
   target: string,
   username: string,
   options: { hours?: number; limit?: number } = {},
 ): Promise<OrgHealth> {
-  // Authenticate once up front so both branches share the cached connection.
-  await connect(target);
-  const [failedJobs, trust] = await Promise.all([
+  // Trust doesn't depend on the org (only its instance name, cached for a week), so start it first and
+  // keep its answer even if the org is down. getOrgTrustAlerts never throws.
+  const trustPromise = getOrgTrustAlerts(target, username);
+  const unavailable = async (error: unknown) => {
+    const trust = await trustPromise;
+    return new OrgHealthUnavailableError(error, trust.alerts, trust.instanceName);
+  };
+
+  // Authenticate once up front so every branch shares the cached connection.
+  try {
+    await connect(target);
+  } catch (error) {
+    throw await unavailable(error);
+  }
+  const [jobs, limits, setupChanges] = await Promise.allSettled([
     getFailedApexJobs(target, options),
-    getOrgTrustAlerts(target, username),
+    getOrgLimitReadings(target),
+    getSetupChangesToday(target),
   ]);
-  return { failedJobs, instanceName: trust.instanceName, trustAlerts: trust.alerts };
+  if (jobs.status === "rejected" && limits.status === "rejected") throw await unavailable(jobs.reason);
+  const trustResult = await trustPromise;
+  return {
+    failedJobs: jobs.status === "fulfilled" ? jobs.value : [],
+    jobsError: jobs.status === "rejected" ? jobs.reason : undefined,
+    limits: limits.status === "fulfilled" ? limits.value : undefined,
+    setupChanges: setupChanges.status === "fulfilled" ? setupChanges.value : undefined,
+    instanceName: trustResult.instanceName,
+    trustAlerts: trustResult.alerts,
+  };
 }
