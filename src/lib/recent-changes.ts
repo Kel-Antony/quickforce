@@ -21,6 +21,8 @@ export interface SetupChange {
   /** ISO timestamp. */
   createdDate: string;
   createdBy?: string;
+  /** Author's Salesforce username, used to tell the user's own changes apart. */
+  createdByUsername?: string;
   /** Set when an admin acted as someone else (Login-As). */
   delegateUser?: string;
 }
@@ -38,6 +40,8 @@ export interface Deployment {
   date: string;
   completedDate?: string;
   createdBy?: string;
+  /** Submitter's Salesforce username. */
+  createdByUsername?: string;
   componentsDeployed: number;
   componentErrors: number;
   testErrors: number;
@@ -63,7 +67,7 @@ interface SetupAuditTrailRecord {
   Section: string | null;
   Display: string | null;
   CreatedDate: string;
-  CreatedBy: { Name: string | null } | null;
+  CreatedBy: { Name: string | null; Username: string | null } | null;
   DelegateUser: string | null;
 }
 
@@ -90,7 +94,7 @@ export async function getRecentSetupChanges(target: string, limit = 10): Promise
   // hidden internal user (CreatedBy.Name is null), and recalculations from Automated Process.
   // Integration users that agents act through are real users and stay in.
   const result = await conn.query<SetupAuditTrailRecord>(
-    "SELECT Id, Action, Section, Display, CreatedDate, CreatedBy.Name, DelegateUser FROM SetupAuditTrail " +
+    "SELECT Id, Action, Section, Display, CreatedDate, CreatedBy.Name, CreatedBy.Username, DelegateUser FROM SetupAuditTrail " +
       "WHERE CreatedBy.Name != null AND CreatedBy.UserType != 'AutomatedProcess' " +
       `ORDER BY CreatedDate DESC LIMIT ${n}`,
   );
@@ -102,6 +106,7 @@ export async function getRecentSetupChanges(target: string, limit = 10): Promise
     section: r.Section ?? "",
     createdDate: r.CreatedDate,
     createdBy: r.CreatedBy?.Name ?? undefined,
+    createdByUsername: r.CreatedBy?.Username ?? undefined,
     delegateUser: r.DelegateUser?.trim() || undefined,
   }));
 }
@@ -120,21 +125,23 @@ export async function getRecentDeployments(target: string, limit = 5): Promise<D
   const records = result.records;
 
   const userIds = [...new Set(records.map((r) => r.CreatedById).filter((id): id is string => !!id && SF_ID.test(id)))];
-  const names = new Map<string, string>();
+  const names = new Map<string, { name: string; username: string }>();
   if (userIds.length > 0) {
     try {
-      const users = await conn.query<{ Id: string; Name: string }>(
-        `SELECT Id, Name FROM User WHERE Id IN (${userIds.map((id) => `'${id}'`).join(",")})`,
+      const users = await conn.query<{ Id: string; Name: string; Username: string }>(
+        `SELECT Id, Name, Username FROM User WHERE Id IN (${userIds.map((id) => `'${id}'`).join(",")})`,
       );
       for (const u of users.records) {
-        names.set(u.Id, u.Name);
-        names.set(u.Id.slice(0, 15), u.Name);
+        const user = { name: u.Name, username: u.Username };
+        names.set(u.Id, user);
+        names.set(u.Id.slice(0, 15), user);
       }
     } catch {
       // Names are nice to have; show deployments without them.
     }
   }
 
+  const userFor = (id: string | null) => (id ? (names.get(id) ?? names.get(id.slice(0, 15))) : undefined);
   return records.map((r) => ({
     kind: "deploy",
     id: r.Id,
@@ -142,7 +149,8 @@ export async function getRecentDeployments(target: string, limit = 5): Promise<D
     checkOnly: r.CheckOnly === true,
     date: r.StartDate ?? r.CreatedDate ?? new Date(0).toISOString(),
     completedDate: r.CompletedDate ?? undefined,
-    createdBy: r.CreatedById ? (names.get(r.CreatedById) ?? names.get(r.CreatedById.slice(0, 15))) : undefined,
+    createdBy: userFor(r.CreatedById)?.name,
+    createdByUsername: userFor(r.CreatedById)?.username,
     componentsDeployed: r.NumberComponentsDeployed ?? 0,
     componentErrors: r.NumberComponentErrors ?? 0,
     testErrors: r.NumberTestErrors ?? 0,
@@ -239,4 +247,44 @@ export function summarizeChange(change: RecentChange): string {
 
 export function changeDate(change: RecentChange): string {
   return change.kind === "setup" ? change.createdDate : change.date;
+}
+
+/** True when the change was made by the given user (compared by username). */
+export function isOwnChange(change: RecentChange, username: string): boolean {
+  return (
+    (change.kind === "deploy" || !change.delegateUser) &&
+    change.createdByUsername?.toLowerCase() === username.toLowerCase()
+  );
+}
+
+const DISPLAY_REWRITES: [RegExp, string][] = [
+  [/^Set new password for user (.+)$/i, "Password reset: $1"],
+  [/^Reset password for user (.+)$/i, "Password reset: $1"],
+  [/^Froze user account for (.+)$/i, "Froze $1"],
+  [/^Unfroze user account for (.+)$/i, "Unfroze $1"],
+  [/^Activated user (.+)$/i, "Activated $1"],
+  [/^Deactivated user (.+)$/i, "Deactivated $1"],
+  [/^Logged in using Login-As access for (.+)$/i, "Logged in as $1"],
+  [/^Email change attempted for user (.+?)(?: from .+ to .+)?$/i, "Email change: $1"],
+  [/^For user ([^,]+), the User Verified Email status changed to verified.*$/i, "Email verified: $1"],
+  [/^Created new user (.+)$/i, "New user: $1"],
+];
+
+/**
+ * A short version of a Setup Audit Trail description for narrow widget rows:
+ * drops record IDs and rewrites common phrasings. The full text stays in `display`.
+ */
+export function compactDisplay(display: string): string {
+  let text = display
+    .replace(/\s*\((?:User)?ID:\s*\[?[a-zA-Z0-9]{15,18}\]?\)/gi, "")
+    .replace(/\s*\[[a-zA-Z0-9]{15,18}\]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  for (const [pattern, replacement] of DISPLAY_REWRITES) {
+    if (pattern.test(text)) {
+      text = text.replace(pattern, replacement);
+      break;
+    }
+  }
+  return text;
 }

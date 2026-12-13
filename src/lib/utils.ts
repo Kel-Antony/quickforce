@@ -70,15 +70,15 @@ export function recordsToCsv(records: Record<string, unknown>[]): string {
 }
 
 /** Compact relative time like "now", "5m", "3h", "2d", "Jan 4". */
-export function formatRelativeTime(iso: string, now = Date.now()): string {
+export function formatRelativeTime(iso: string, now = Date.now(), suffix = " ago"): string {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return "";
   const minutes = Math.floor((now - t) / 60000);
   if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return `${minutes}m${suffix}`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return `${hours}h${suffix}`;
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
+  if (days < 7) return `${days}d${suffix}`;
   return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }

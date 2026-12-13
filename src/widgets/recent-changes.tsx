@@ -10,6 +10,8 @@ import {
   describeDeployment,
   Deployment,
   getRecentChanges,
+  compactDisplay,
+  isOwnChange,
   RecentChange,
   SETUP_AUDIT_TRAIL_PATH,
   summarizeChange,
@@ -40,18 +42,28 @@ function deployColor(d: Deployment): Color {
   }
 }
 
-function ChangeRow({ change, target }: { change: RecentChange; target: string }) {
+function firstName(name: string): string {
+  return name.split(" ")[0] || name;
+}
+
+function ChangeRow({ change, target, username }: { change: RecentChange; target: string; username: string }) {
   const who = describeActor(change);
+  // Rows are narrow (two or three columns), so only name the author when it isn't the
+  // logged-in user: changes by teammates or an agent's integration user are the ones to notice.
+  const subtitle = who && !isOwnChange(change, username) ? firstName(who) : undefined;
   const when = changeDate(change);
-  const accessories = [{ text: formatRelativeTime(when), tooltip: new Date(when).toLocaleString() }];
+  const accessories = [{ text: formatRelativeTime(when, Date.now(), ""), tooltip: new Date(when).toLocaleString() }];
+  const detail = [change.kind === "setup" ? change.display : describeDeployment(change), who && `by ${who}`]
+    .filter(Boolean)
+    .join(" · ");
 
   if (change.kind === "setup") {
     return (
       <Widget.List.Item
         id={change.id}
-        icon={{ value: { source: Icon.Gear, tintColor: Color.Blue }, tooltip: change.section || "Setup change" }}
-        title={truncate(change.display, TITLE_MAX)}
-        subtitle={who}
+        icon={{ value: { source: Icon.Gear, tintColor: Color.Blue }, tooltip: detail }}
+        title={truncate(compactDisplay(change.display), TITLE_MAX)}
+        subtitle={subtitle}
         accessories={accessories}
         actions={
           <ActionPanel>
@@ -70,9 +82,9 @@ function ChangeRow({ change, target }: { change: RecentChange; target: string })
   return (
     <Widget.List.Item
       id={change.id}
-      icon={{ value: { source: Icon.Upload, tintColor: deployColor(change) }, tooltip: change.status }}
+      icon={{ value: { source: Icon.Upload, tintColor: deployColor(change) }, tooltip: detail }}
       title={describeDeployment(change)}
-      subtitle={who}
+      subtitle={subtitle}
       accessories={accessories}
       actions={
         <ActionPanel>
@@ -93,9 +105,9 @@ export default function RecentChangesWidget() {
 
   const { data, error, isLoading } = useCachedPromise(
     async (pref?: string) => {
-      const { target, label } = await resolveWidgetOrg(pref);
+      const { org, target, label } = await resolveWidgetOrg(pref);
       const changes = await getRecentChanges(target, { maxItems: MAX_ROWS });
-      return { target, label, ...changes };
+      return { target, label, username: org.username, ...changes };
     },
     [preferredOrg],
     { onError: () => undefined },
@@ -149,7 +161,7 @@ export default function RecentChangesWidget() {
       }
     >
       {items.map((change) => (
-        <ChangeRow key={`${change.kind}-${change.id}`} change={change} target={target} />
+        <ChangeRow key={`${change.kind}-${change.id}`} change={change} target={target} username={data.username} />
       ))}
       {setupUnavailable === "no-permission" ? (
         <Widget.EmptyState
