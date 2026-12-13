@@ -1,6 +1,6 @@
 # QuickForce
 
-Keyboard-driven Salesforce toolkit for developers and admins. Seven commands covering the most common org management, data access, and admin tasks, all without opening a browser.
+Keyboard-driven Salesforce toolkit for developers and admins. Seven commands and two widgets covering the most common org management, data access, and admin tasks, all without opening a browser.
 
 ## Screenshots
 
@@ -138,6 +138,22 @@ Jump to any Salesforce Setup page without clicking through menus. Over 40 pages 
 ### Create Record
 
 Create common Salesforce records without opening a browser. Supports Lead, Contact, Account, Opportunity, Case, and Task. Required fields are validated before submission, and the last 20 created records are tracked for quick reference.
+
+---
+
+## Widgets
+
+Widgets show at the top of Raycast's root search when the search bar is empty. Add them with **Manage Widgets** (Raycast 2.16 or later). Each widget has an **Org** setting: leave it blank to follow your sf CLI default org, or enter an alias or username to watch a specific org.
+
+### Org Health
+
+Failed Apex jobs from the last 24 hours, including batches where some chunks failed, or a green "No failed jobs in 24h" when all is well. If Salesforce reports an incident or upcoming maintenance for your org's instance, an alert appears at the top, linking to Salesforce Trust. Click a job to open Apex Jobs in Setup, or copy its error.
+
+### Recent Changes
+
+The latest Setup Audit Trail changes and deployments, newest first. Your own changes show without a name, so changes made by teammates or by an agent's integration user stand out. Hover a change to see its full description. Click to open Setup Audit Trail or Deployment Status.
+
+Both widgets only read from your org, and refresh about every 15 minutes while Raycast is closed. Recent Changes needs the "View Setup and Configuration" permission.
 
 ---
 

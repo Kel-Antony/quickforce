@@ -1,6 +1,18 @@
 # QuickForce Changelog
 
-## [Store Release] - {PR_MERGE_DATE}
+## [Widgets] - {PR_MERGE_DATE}
+
+### Added
+
+- **Org Health widget** - Failed Apex jobs (batch, queueable, future and scheduled) from the last 24 hours, or a green all-clear. When Salesforce reports an incident or maintenance for your org's instance within the next 48 hours, an alert appears at the top. Trust status comes from Salesforce's public status API and doesn't count against your org's API limits.
+- **Recent Changes widget** - The latest Setup Audit Trail changes and deployments in one timeline. Your own changes show without a name, so changes by teammates or an agent's integration user stand out. Changes Salesforce makes itself, such as release tasks and Automated Process recalculations, are left out.
+- Each widget has an **Org** setting to watch a specific org instead of the sf CLI default.
+
+### Changed
+
+- Updated to Raycast API 2.16, which adds widget support.
+
+## [Store Release] - 2026-08-12
 
 ### Changed
 

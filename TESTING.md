@@ -71,6 +71,12 @@ Raycast will open the extension in development mode. From Raycast, search for co
 6. Try **Setup Quick Access** and pin one Setup page.
 7. Try **Manage Users** in a sandbox/dev org if you have admin access.
 8. Optional: enable **Org Limits in Menu Bar** and confirm limits appear for your default org.
+9. Widgets (Raycast 2.16 or later): with the search bar empty, open **Manage Widgets** and add **Org Health** and **Recent Changes**.
+   - Org Health shows failed Apex jobs from the last 24 hours, or a green "No failed jobs in 24h".
+   - Recent Changes shows your latest Setup changes and deploys, newest first. Changes by other users show their first name.
+   - Hover the icon on a Recent Changes tile to see the full description. Click a tile to open the matching Setup page.
+   - In a widget's settings, set **Org** to another org's alias and confirm the widget switches to it.
+   - Set **Org** to a name that doesn't exist and confirm the widget says the org wasn't found.
 
 ## Safety Notes
 
