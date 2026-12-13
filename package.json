@@ -307,7 +307,7 @@
     {
       "name": "reset-password",
       "title": "Reset User Password",
-      "description": "Makes a user set a new password at their next login, after you confirm."
+      "description": "Resets a user's password, after you confirm. Salesforce emails them a link to set a new one."
     },
     {
       "name": "open-in-salesforce",

@@ -101,7 +101,7 @@ Global search across Accounts, Contacts, Opportunities, Leads, and Cases. Type a
 Search users by name, email, or username. View login history and run admin actions directly.
 
 - Last 20 login attempts with IP, browser, and platform
-- Reset password (forces reset on next login)
+- Reset password (Salesforce emails the user a link to set a new one; needs the Author Apex permission)
 - Freeze or unfreeze login access
 - Activate or deactivate user records
 

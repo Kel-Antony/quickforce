@@ -679,17 +679,31 @@ async function getUserLoginForFreeze(
   };
 }
 
-// Reset user password
+// Reset a user's password the way Setup's "Reset Password" button does: Salesforce emails the user a link to set
+// a new one. Apex System.resetPassword(userId, true) is the documented way. The REST alternative
+// (DELETE /sobjects/User/{id}/password) returns the new password to the caller instead, which QuickForce must
+// never handle. The result (which holds the temporary password) is discarded inside Apex and never logged.
+// Needs the "Author Apex" permission (to run anonymous Apex) and "Reset User Passwords".
 export async function resetUserPassword(userId: string, usernameOrAlias: string): Promise<void> {
+  if (!isSalesforceId(userId) || !userId.startsWith("005")) {
+    throw new Error("Invalid user ID");
+  }
   try {
-    // Note: This requires admin permissions
     const conn = await getConnection(usernameOrAlias);
-    const result = await conn.sobject("User").update({ Id: userId, UserPreferencesResetPasswordOnLogin: true });
+    // userId is checked above (letters and digits only), so it's safe inside the Apex string.
+    const result = await conn.tooling.executeAnonymous(`System.resetPassword('${userId}', true);`);
+    if (!result.compiled) {
+      throw new Error(result.compileProblem || "Salesforce couldn't run the reset");
+    }
     if (!result.success) {
-      throw new Error(result.errors.map((e) => e.message).join(", ") || "Failed to reset password");
+      throw new Error(result.exceptionMessage || "Salesforce refused the reset");
     }
   } catch (error) {
-    throw new Error(`Failed to reset password: ${error instanceof Error ? error.message : String(error)}`);
+    const message = error instanceof Error ? error.message : String(error);
+    const hint = /INSUFFICIENT_ACCESS|not authorized|Author Apex|insufficient privileges/i.test(message)
+      ? " Resetting passwords from QuickForce needs the Author Apex and Reset User Passwords permissions."
+      : "";
+    throw new Error(`Failed to reset password: ${message}.${hint}`.replace("..", "."));
   }
 }
 

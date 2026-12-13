@@ -26,7 +26,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
     if (target.blockedReason) return { message: `This can't run: ${target.blockedReason}` };
     return {
       style: Action.Style.Destructive,
-      message: `Make ${user.Name} set a new password the next time they log in?`,
+      message: `Reset ${user.Name}'s password? Salesforce emails them a link to set a new one, and their current password stops working.`,
       info: [
         { name: "Org", value: orgConfirmationValue(target) },
         { name: "User", value: `${user.Name} (${user.Username})` },
@@ -39,8 +39,9 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 };
 
 /**
- * Reset a Salesforce user's password: they must set a new one the next time they log in. The user confirms
- * first. Changes to production orgs are off unless the user allowed them.
+ * Reset a Salesforce user's password, like Setup's Reset Password button: their current password stops working and
+ * Salesforce emails them a link to set a new one. The user confirms first. Changes to production orgs are off
+ * unless the user allowed them.
  */
 export default async function tool(input: Input) {
   const { target, user } = await plan(input);
@@ -50,6 +51,6 @@ export default async function tool(input: Input) {
     org: target.org.label,
     orgType: target.orgType,
     user: user.Name,
-    result: "They'll be asked to set a new password the next time they log in.",
+    result: "Salesforce emailed them a link to set a new password. Their old password no longer works.",
   };
 }

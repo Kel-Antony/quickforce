@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- **Reset Password** in Manage Users now works. It failed for every user because it set a field Salesforce doesn't have. It now resets the password the way Setup does, and Salesforce emails the user a link to set a new one.
 - The default org is now found when the sf CLI's `target-org` is set to an alias, so dropdowns, the menu bar and widgets pick the right org. Finding it no longer starts the CLI, so lists and widgets load faster.
 - **Set as Default Org** in Manage Orgs now uses `⌘ ⇧ D`, as documented, instead of sharing a shortcut with Logout.
 - Scratch org expiry tags now show for every scratch org created from a Dev Hub, not only those in the "Scratch Orgs" section.
