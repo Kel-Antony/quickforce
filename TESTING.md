@@ -98,7 +98,7 @@ Raycast will open the extension in development mode. From Raycast, search for co
 - Prefer testing in a sandbox, scratch org, or dev org.
 - **Create Record** writes real Salesforce records.
 - **Manage Users** includes admin actions. Only use freeze/unfreeze, activate/deactivate, and reset password in an org where you are comfortable testing those actions.
-- QuickForce currently uses a fast org-open bridge that briefly writes a local temporary HTML file containing a Salesforce session token. This is documented as a store-readiness item before wider release.
+- Opening an org signs you in through a one-time local web server on `127.0.0.1` with a random path. It hands your session to Salesforce's sign-in page, then shuts down within 15 seconds. Nothing is written to disk.
 
 ## Feedback Wanted
 
