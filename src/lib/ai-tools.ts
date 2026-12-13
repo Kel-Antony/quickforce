@@ -2,7 +2,7 @@ import { Cache, getPreferenceValues, LocalStorage } from "@raycast/api";
 import type { Connection } from "@salesforce/core";
 import { getConnection, getEnhancedOrgDetails, isSalesforceId, SalesforceUser, searchUsers } from "./sfdx";
 import { withTimeout } from "./utils";
-import { classifyWidgetError, resolveWidgetOrg, WidgetOrg } from "./widget-org";
+import { classifyWidgetError, getCurrentUserId, resolveWidgetOrg, WidgetOrg } from "./widget-org";
 
 /**
  * Shared plumbing for the Raycast AI tools in src/tools: pick the org, label every answer with it, and
@@ -14,6 +14,8 @@ export interface ToolOrgInfo {
   /** The user's label for the org, else its alias, else its username. */
   org: string;
   username: string;
+  /** The signed-in user's Salesforce ID, for "my" questions (OwnerId = userId). Missing if it couldn't be read. */
+  userId?: string;
   /** "Production", "Sandbox", "Developer Edition" or "Scratch Org"; "Unknown" when it couldn't be read. */
   orgType: string;
   instanceUrl: string;
@@ -75,13 +77,16 @@ export async function withToolOrg<T extends object>(
   try {
     resolved = await resolveWidgetOrg(orgInput);
     const conn = await getConnection(resolved.target);
-    const [orgType, result] = await Promise.all([
+    const [orgType, userId, result] = await Promise.all([
       getOrgType(resolved.target, resolved.org.username),
+      // Cached per username after the first call; never fails the tool.
+      getCurrentUserId(resolved.target, resolved.org.username).catch(() => undefined),
       withTimeout(fn(resolved, conn), QUERY_TIMEOUT_MS, "Salesforce request"),
     ]);
     return {
       org: resolved.label,
       username: resolved.org.username,
+      userId,
       orgType,
       instanceUrl: resolved.org.instanceUrl,
       ...result,
@@ -148,9 +153,22 @@ function outerQuery(soql: string): string {
   return text;
 }
 
+/** `SELECT COUNT() FROM …`: Salesforce returns no rows, only totalSize. */
+export function isCountOnlyQuery(soql: string): boolean {
+  return /^\s*select\s+count\s*\(\s*\)\s+from\b/i.test(soql);
+}
+
 /**
- * Check a query is a single read-only SELECT and add `LIMIT 200` when the outer query has no LIMIT.
- * Throws with a message for the model otherwise.
+ * Aggregate queries (COUNT(), SUM(…), GROUP BY…). A LIMIT would change their answer: `SELECT COUNT() … LIMIT 200`
+ * returns at most 200 (checked against a real org), so none is added to them.
+ */
+function isAggregateQuery(soql: string, outer: string): boolean {
+  return /\b(count|count_distinct|sum|avg|min|max)\s*\(/i.test(soql) || /\bgroup\s+by\b/i.test(outer);
+}
+
+/**
+ * Check a query is a single read-only SELECT and add `LIMIT 200` when the outer query has no LIMIT and isn't an
+ * aggregate. Throws with a message for the model otherwise.
  */
 export function prepareReadOnlyQuery(soql: string): string {
   const query = soql.trim().replace(/;+\s*$/, "");
@@ -160,7 +178,7 @@ export function prepareReadOnlyQuery(soql: string): string {
   if (/\bfor\s+(update|view|reference)\b/i.test(outer)) {
     throw new Error("FOR UPDATE, FOR VIEW and FOR REFERENCE aren't allowed: queries here only read.");
   }
-  if (/\blimit\s+\d+/i.test(outer) || /\boffset\s+\d+/i.test(outer)) return query;
+  if (/\blimit\s+\d+/i.test(outer) || /\boffset\s+\d+/i.test(outer) || isAggregateQuery(query, outer)) return query;
   return `${query} LIMIT ${MAX_ROWS}`;
 }
 

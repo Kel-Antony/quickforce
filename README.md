@@ -195,7 +195,7 @@ QuickForce gives Raycast AI tools to look things up in your orgs. Type `@quickfo
 
 The tools list your orgs, find objects and fields, run SOQL (including Tooling API queries), search and fetch records, look up users and their logins, and check limits, failed Apex jobs, Setup changes and Salesforce Trust. Name an org ("in prod", "in FlwDevOrg") or leave it out to use your default org; answers always say which org they came from.
 
-It can also make small changes: create and update records, freeze or unfreeze users, reset a user's password, and open a record or Setup page in your browser. **Every change shows a confirmation first** with the org, the record and each field's old and new value, and nothing happens until you accept. AI can't delete records, deploy, run Apex or change permissions.
+It can also make small changes: create and update records, freeze or unfreeze users, reset a user's password, and open a record or Setup page in your browser. Each change comes with a confirmation showing the org, the record and each field's old and new value. **Whether Raycast shows it depends on your Raycast AI permissions** (Settings → AI → Tools): in **Auto**, the default on paid plans, Raycast decides when to ask and may run a change without asking. To be asked before every change, set Permissions to **Ask**, or add an Auto-review rule that asks first for QuickForce. AI can't delete records, deploy, run Apex or change permissions.
 
 **Production orgs are protected:** AI can't change them unless you turn on **Allow AI to Change Production Orgs** in QuickForce's extension settings. Sandboxes, scratch orgs and Developer Edition orgs work right away. When an org's type can't be checked, it's treated as production.
 

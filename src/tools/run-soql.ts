@@ -1,7 +1,14 @@
-import { flattenRecord, MAX_ROWS, prepareReadOnlyQuery, salesforceErrorText, withToolOrg } from "../lib/ai-tools";
+import {
+  flattenRecord,
+  isCountOnlyQuery,
+  MAX_ROWS,
+  prepareReadOnlyQuery,
+  salesforceErrorText,
+  withToolOrg,
+} from "../lib/ai-tools";
 
 type Input = {
-  /** One SOQL SELECT query. Use exact API names from describe-object. Prefer COUNT() or GROUP BY for "how many" questions. */
+  /** One SOQL SELECT query. Use exact API names from describe-object. Prefer COUNT() or GROUP BY for "how many" questions (no LIMIT is added to those). */
   query: string;
   /** Set to true to query the Tooling API (ApexClass, ApexTrigger, Flow, ValidationRule and other metadata). */
   tooling?: boolean;
@@ -20,12 +27,14 @@ export default async function tool(input: Input) {
     try {
       const api = input.tooling ? conn.tooling : conn;
       const result = await api.query<Record<string, unknown>>(query);
+      // COUNT() has no rows: the answer is totalSize.
+      if (isCountOnlyQuery(query)) return { query, count: result.totalSize };
       const records = result.records.slice(0, MAX_ROWS).map((r) => flattenRecord(r));
       return {
         query,
         totalSize: result.totalSize,
         returned: records.length,
-        moreAvailable: !result.done || result.totalSize > records.length || undefined,
+        moreAvailable: records.length > 0 && (!result.done || result.totalSize > records.length) ? true : undefined,
         records,
       };
     } catch (error) {
