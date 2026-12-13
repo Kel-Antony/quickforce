@@ -1,20 +1,10 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  getPreferenceValues,
-  Icon,
-  launchCommand,
-  LaunchType,
-  showToast,
-  Toast,
-  Widget,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { ApexJobsAccessError, FailedApexJob, getOrgHealth } from "../lib/org-health";
 import { openOrg, openOrgToPage } from "../lib/sfdx";
 import { TrustAlert, trustInstanceUrl } from "../lib/trust";
-import { describeWidgetError, resolveWidgetOrg } from "../lib/widget-org";
+import { describeWidgetError, openManageOrgs, resolveWidgetOrg, runWidgetAction } from "../lib/widget-org";
+import { formatRelativeTime } from "../lib/utils";
 
 const APEX_JOBS_PATH = "/lightning/setup/AsyncApexJobs/home";
 const MAX_JOB_ROWS = 8;
@@ -24,27 +14,6 @@ async function loadOrgHealth(preferredOrg?: string) {
   const { org, target, label } = await resolveWidgetOrg(preferredOrg);
   const health = await getOrgHealth(target, org.username, { hours: 24, limit: 20 });
   return { target, label, ...health };
-}
-
-async function runSafely(title: string, action: () => Promise<void>) {
-  try {
-    await action();
-  } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title,
-      message: error instanceof Error ? error.message : String(error),
-    });
-  }
-}
-
-function relativeTime(iso: string, now = Date.now()): string {
-  const minutes = Math.max(0, Math.round((now - Date.parse(iso)) / 60000));
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
 }
 
 function shortDateTime(iso: string): string {
@@ -79,7 +48,7 @@ function alertRow(alert: TrustAlert) {
       title: `Incident on ${alert.instanceKey}`,
       subtitle: { value: [alert.type, services].filter(Boolean).join(" · "), color },
       icon: { source: Icon.ExclamationMark, tintColor: color },
-      accessories: alert.startTime ? [{ text: { value: relativeTime(alert.startTime), color } }] : [],
+      accessories: alert.startTime ? [{ text: { value: formatRelativeTime(alert.startTime), color } }] : [],
     };
   }
   const color = Color.Orange;
@@ -113,11 +82,7 @@ export default function OrgHealthWidget() {
         isLoading={isLoading}
         actions={
           <ActionPanel>
-            <Action
-              title="Manage Salesforce Orgs"
-              icon={Icon.List}
-              onAction={() => launchCommand({ name: "list-orgs", type: LaunchType.UserInitiated })}
-            />
+            <Action title="Manage Salesforce Orgs" icon={Icon.List} onAction={openManageOrgs} />
           </ActionPanel>
         }
       >
@@ -136,8 +101,8 @@ export default function OrgHealthWidget() {
 
   const { target, label } = data;
   const openApexJobs = () =>
-    runSafely("Couldn't open Apex Jobs", () => openOrgToPage(target, "custom", APEX_JOBS_PATH));
-  const openWholeOrg = () => runSafely("Couldn't open org", () => openOrg(target));
+    runWidgetAction("Couldn't open Apex Jobs", () => openOrgToPage(target, "custom", APEX_JOBS_PATH));
+  const openWholeOrg = () => runWidgetAction("Couldn't open org", () => openOrg(target));
 
   const alerts = data.trustAlerts.slice(0, MAX_ALERT_ROWS);
   const jobs = data.failedJobs.slice(0, MAX_JOB_ROWS);
@@ -193,7 +158,7 @@ export default function OrgHealthWidget() {
               title={job.className || job.jobType}
               subtitle={`${job.jobType} · ${excerpt(errorText)}`}
               icon={{ source: Icon.XMarkCircle, tintColor: Color.Red }}
-              accessories={[{ text: relativeTime(job.completedDate), tooltip: shortDateTime(job.completedDate) }]}
+              accessories={[{ text: formatRelativeTime(job.completedDate), tooltip: shortDateTime(job.completedDate) }]}
               actions={
                 <ActionPanel>
                   <Action title="Open Apex Jobs" icon={Icon.List} onAction={openApexJobs} />

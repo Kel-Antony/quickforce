@@ -1,3 +1,4 @@
+import { launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
 import { getAllOrgMetadata, listOrgs, SalesforceOrg } from "./sfdx";
 
 /**
@@ -57,7 +58,7 @@ export function classifyWidgetError(error: unknown): WidgetErrorKind {
   ) {
     return "auth-expired";
   }
-  if (/ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|network|socket hang up/i.test(text)) {
+  if (/ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|network|socket hang up|timed out/i.test(text)) {
     return "offline";
   }
   return "other";
@@ -83,4 +84,24 @@ export function describeWidgetError(error: unknown, preferredOrg?: string): { ti
     default:
       return { title: "Couldn't load", subtitle: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/** Run a widget action, showing a failure toast instead of an error card if it throws. */
+export async function runWidgetAction(failureTitle: string, action: () => Promise<unknown>): Promise<void> {
+  try {
+    await action();
+  } catch (error) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: failureTitle,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/** Open the Manage Salesforce Orgs command, the fix for most widget error states. */
+export function openManageOrgs(): Promise<void> {
+  return runWidgetAction("Couldn't open Manage Salesforce Orgs", () =>
+    launchCommand({ name: "list-orgs", type: LaunchType.UserInitiated }),
+  );
 }

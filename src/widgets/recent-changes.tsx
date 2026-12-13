@@ -1,25 +1,14 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  getPreferenceValues,
-  Icon,
-  launchCommand,
-  LaunchType,
-  showToast,
-  Toast,
-  Widget,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { openOrg, openOrgToPage } from "../lib/sfdx";
-import { describeWidgetError, resolveWidgetOrg } from "../lib/widget-org";
+import { describeWidgetError, openManageOrgs, resolveWidgetOrg, runWidgetAction } from "../lib/widget-org";
+import { formatRelativeTime } from "../lib/utils";
 import {
   changeDate,
   DEPLOYMENT_STATUS_PATH,
   describeActor,
   describeDeployment,
   Deployment,
-  formatRelativeTime,
   getRecentChanges,
   RecentChange,
   SETUP_AUDIT_TRAIL_PATH,
@@ -33,24 +22,8 @@ function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
-async function run(task: () => Promise<void>, failureTitle: string) {
-  try {
-    await task();
-  } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: failureTitle,
-      message: error instanceof Error ? error.message : String(error),
-    });
-  }
-}
-
 function openPage(target: string, path: string, failureTitle: string) {
-  return () => run(() => openOrgToPage(target, "custom", path), failureTitle);
-}
-
-function openManageOrgs() {
-  return run(() => launchCommand({ name: "list-orgs", type: LaunchType.UserInitiated }), "Couldn't open Manage Orgs");
+  return () => runWidgetAction(failureTitle, () => openOrgToPage(target, "custom", path));
 }
 
 function deployColor(d: Deployment): Color {
@@ -167,7 +140,11 @@ export default function RecentChangesWidget() {
             icon={Icon.Upload}
             onAction={openPage(target, DEPLOYMENT_STATUS_PATH, "Couldn't open Deployment Status")}
           />
-          <Action title="Open Org" icon={Icon.Globe} onAction={() => run(() => openOrg(target), "Couldn't open org")} />
+          <Action
+            title="Open Org"
+            icon={Icon.Globe}
+            onAction={() => runWidgetAction("Couldn't open org", () => openOrg(target))}
+          />
         </ActionPanel>
       }
     >
