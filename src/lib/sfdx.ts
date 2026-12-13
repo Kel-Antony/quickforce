@@ -53,7 +53,7 @@ async function sfCli(args: string[], opts: { maxBuffer?: number } = {}): Promise
 // processes are short-lived, so staleness is not a concern.
 const connectionCache = new Map<string, Connection>();
 
-async function getConnection(usernameOrAlias: string): Promise<Connection> {
+export async function getConnection(usernameOrAlias: string): Promise<Connection> {
   const cached = connectionCache.get(usernameOrAlias);
   if (cached) return cached;
   const org = await Org.create({ aliasOrUsername: usernameOrAlias });

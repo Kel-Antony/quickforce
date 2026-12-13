@@ -76,9 +76,43 @@
       "disabledByDefault": true
     }
   ],
+  "widgets": [
+    {
+      "name": "org-health",
+      "title": "Org Health",
+      "description": "Failed Apex jobs in the last 24 hours, with an alert when Salesforce reports an incident or maintenance for your org",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "org",
+          "title": "Org",
+          "description": "Alias or username of the org to watch. Leave blank to use your sf CLI default org.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "Default org"
+        }
+      ]
+    },
+    {
+      "name": "recent-changes",
+      "title": "Recent Changes",
+      "description": "The latest Setup changes and deployments in your org, and who made them",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "org",
+          "title": "Org",
+          "description": "Alias or username of the org to watch. Leave blank to use your sf CLI default org.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "Default org"
+        }
+      ]
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.104.24",
-    "@raycast/utils": "^2.3.0",
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3",
     "@salesforce/core": "^9.1.2"
   },
   "devDependencies": {
