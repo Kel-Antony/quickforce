@@ -118,7 +118,7 @@ export default function RecentChangesWidget() {
     return (
       <Widget.List
         isLoading={false}
-        layout="rows"
+        layout="tiles"
         actions={
           <ActionPanel>
             <Action title="Manage Salesforce Orgs" icon={Icon.Cloud} onAction={openManageOrgs} />
@@ -131,7 +131,7 @@ export default function RecentChangesWidget() {
   }
 
   if (!data) {
-    return <Widget.List isLoading={isLoading} layout="rows" />;
+    return <Widget.List isLoading={isLoading} layout="tiles" />;
   }
 
   const { target, items, setupUnavailable } = data;
@@ -139,7 +139,7 @@ export default function RecentChangesWidget() {
   return (
     <Widget.List
       isLoading={isLoading}
-      layout="rows"
+      layout="tiles"
       actions={
         <ActionPanel>
           <Action
