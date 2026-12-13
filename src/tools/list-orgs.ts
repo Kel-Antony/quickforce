@@ -7,7 +7,7 @@ import { getAllOrgMetadata, getScratchOrgExpiration, listOrgs } from "../lib/sfd
  */
 export default async function tool() {
   const [orgs, metadata] = await Promise.all([listOrgs(), getAllOrgMetadata()]);
-  return Promise.all(
+  const list = await Promise.all(
     orgs.map(async (org) => {
       const meta = metadata[org.username];
       const section = meta?.section;
@@ -25,4 +25,5 @@ export default async function tool() {
       };
     }),
   );
+  return { orgs: list };
 }

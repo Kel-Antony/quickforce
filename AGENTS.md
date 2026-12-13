@@ -197,7 +197,7 @@ All have `interval: "15m"` and an `org` text preference (blank = the default org
   - Freeze and reset refuse the signed-in user, and `resolveOneUser` refuses to guess between several matches.
   - Tested on FlwDevOrg 2026-12-13: create and update on a QF Test lead, every confirmation, the production block, open in Salesforce, freeze and unfreeze (Alfred Odhiambo) and reset password (Alfred, `LastPasswordChangeDate` set). Salesforce refuses to freeze its built-in users (Security User: "You cannot edit this field").
 - Tried in Raycast AI on 2026-12-13 (Pro account): all 7 TESTING.md prompts picked the right tool. That run found the COUNT() LIMIT bug and the "my" gap.
-- `npx ray evals` runs the evals with real AI; it hasn't been run yet.
+- **Evals** (`npx ray evals`, needs `npx ray login`): Raycast's AI answers each prompt, but tools never run: every tool the AI might call needs `mocks` in the eval, keyed by tool name, or the eval fails with "No mock data provided". Mocks are made-up data (package.json is published). A mock that's an array gets no output at all, which is why `list-orgs` returns `{ orgs }`. Give each object its own describe mock: the AI treats a wrong object's fields as an error. Every eval has a fallback `search-objects` mock because the AI sometimes calls it first. 14/14 passed three runs in a row on 2026-12-13.
 
 ## 9. Files at a glance
 

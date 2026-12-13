@@ -316,10 +316,63 @@
     }
   ],
   "ai": {
-    "instructions": "You help Salesforce admins, developers and users look things up and make small changes in their own Salesforce orgs. Always say which org an answer came from (the `org` field), and say so when it's a Production org. When the user names an org loosely (\"prod\", \"my sandbox\"), call list-orgs and pick the matching alias or label; if it's unclear, ask. Before writing SOQL on an object you haven't described in this chat, call describe-object to get exact field and relationship names; if you don't know the object's API name, call search-objects first. Prefer COUNT() or GROUP BY for \"how many\" questions instead of fetching rows. When the user says \"my\" or \"I\" (\"my open cases\", \"how many deals do I have\"), filter on the owner: OwnerId = the `userId` every tool returns. Ask only if it's unclear whether they mean theirs or everyone's. If a query fails, read Salesforce's error code, fix the query and try once more. Dates in results are UTC; convert them to the user's time zone when it matters. When you return records, link them with the `url` field or `<instanceUrl>/lightning/r/<Object>/<Id>/view`. Only change data (create-record, update-record, freeze-user, reset-password) when the user clearly asked for that change; never as a side effect of a question. Before a change, describe the object so field names and required fields are right, and find the exact record or user; if several match, ask which one. Changes to production orgs are off unless the user turned them on in QuickForce's settings; if a tool says so, pass that on instead of retrying. You can't delete records, deploy, run Apex or change permissions; say so and suggest Salesforce instead. To show the user a record or page, call open-in-salesforce.",
+    "instructions": "You help Salesforce admins, developers and users look things up and make small changes in their own Salesforce orgs. Always say which org an answer came from (the `org` field), and say so when it's a Production org. When the user doesn't name an org, leave `org` empty: the tools use their default org, so don't call list-orgs first. When they name one loosely (\"prod\", \"my sandbox\"), call list-orgs and pick the matching alias or label; if it's unclear, ask. Before writing SOQL on an object you haven't described in this chat, call describe-object to get exact field and relationship names; if you don't know the object's API name, call search-objects first. Prefer COUNT() or GROUP BY for \"how many\" questions instead of fetching rows. When the user says \"my\" or \"I\" (\"my open cases\", \"how many deals do I have\"), filter on the owner: OwnerId = the `userId` every tool returns. Ask only if it's unclear whether they mean theirs or everyone's. If a query fails, read Salesforce's error code, fix the query and try once more. Dates in results are UTC; convert them to the user's time zone when it matters. When you return records, link them with the `url` field or `<instanceUrl>/lightning/r/<Object>/<Id>/view`. Only change data (create-record, update-record, freeze-user, reset-password) when the user clearly asked for that change; never as a side effect of a question. Before a change, describe the object so field names and required fields are right, and find the exact record or user; if several match, ask which one. Changes to production orgs are off unless the user turned them on in QuickForce's settings; if a tool says so, pass that on instead of retrying. You can't delete records, deploy, run Apex or change permissions; say so and suggest Salesforce instead. To show the user a record or page, call open-in-salesforce.",
     "evals": [
       {
         "input": "@quickforce-salesforce-toolkit which of my orgs is the default?",
+        "mocks": {
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Opportunity",
+                "label": "Opportunity"
+              },
+              {
+                "name": "Case",
+                "label": "Case"
+              },
+              {
+                "name": "Lead",
+                "label": "Lead"
+              },
+              {
+                "name": "Account",
+                "label": "Account"
+              },
+              {
+                "name": "User",
+                "label": "User"
+              },
+              {
+                "name": "AsyncApexJob",
+                "label": "Apex Job"
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "callsTool": "list-orgs"
@@ -328,6 +381,114 @@
       },
       {
         "input": "@quickforce-salesforce-toolkit how many open opportunities over 50k close this quarter?",
+        "mocks": {
+          "describe-object": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "object": "Opportunity",
+            "label": "Opportunity",
+            "fieldCount": 5,
+            "fields": [
+              {
+                "name": "Name",
+                "label": "Name",
+                "type": "string",
+                "length": 120
+              },
+              {
+                "name": "Amount",
+                "label": "Amount",
+                "type": "currency"
+              },
+              {
+                "name": "CloseDate",
+                "label": "Close Date",
+                "type": "date"
+              },
+              {
+                "name": "StageName",
+                "label": "Stage",
+                "type": "picklist",
+                "picklistValues": [
+                  "Prospecting",
+                  "Negotiation",
+                  "Closed Won",
+                  "Closed Lost"
+                ]
+              },
+              {
+                "name": "IsClosed",
+                "label": "Closed",
+                "type": "boolean",
+                "createable": false,
+                "updateable": false
+              }
+            ]
+          },
+          "run-soql": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "query": "SELECT COUNT() FROM Opportunity WHERE IsClosed = false AND Amount > 50000 AND CloseDate = THIS_QUARTER",
+            "count": 7
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Opportunity",
+                "label": "Opportunity"
+              },
+              {
+                "name": "Case",
+                "label": "Case"
+              },
+              {
+                "name": "Lead",
+                "label": "Lead"
+              },
+              {
+                "name": "Account",
+                "label": "Account"
+              },
+              {
+                "name": "User",
+                "label": "User"
+              },
+              {
+                "name": "AsyncApexJob",
+                "label": "Apex Job"
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "callsTool": "run-soql"
@@ -336,6 +497,84 @@
       },
       {
         "input": "@quickforce-salesforce-toolkit what fields on Case relate to SLA?",
+        "mocks": {
+          "describe-object": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "object": "Case",
+            "label": "Case",
+            "fieldCount": 4,
+            "fields": [
+              {
+                "name": "Subject",
+                "label": "Subject",
+                "type": "string",
+                "length": 255
+              },
+              {
+                "name": "Priority",
+                "label": "Priority",
+                "type": "picklist",
+                "picklistValues": [
+                  "High",
+                  "Medium",
+                  "Low"
+                ]
+              },
+              {
+                "name": "SLAViolation__c",
+                "label": "SLA Violation",
+                "type": "picklist",
+                "custom": true,
+                "picklistValues": [
+                  "No",
+                  "Yes"
+                ]
+              },
+              {
+                "name": "SlaExitDate",
+                "label": "SLA Exit Date",
+                "type": "datetime",
+                "createable": false,
+                "updateable": false
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Case",
+                "label": "Case"
+              }
+            ]
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "callsTool": "describe-object"
@@ -344,6 +583,80 @@
       },
       {
         "input": "@quickforce-salesforce-toolkit did any batch jobs fail today?",
+        "mocks": {
+          "get-failed-jobs": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "hours": 24,
+            "failedJobCount": 1,
+            "jobs": [
+              {
+                "id": "707000000000001AAA",
+                "className": "NightlySync",
+                "jobType": "BatchApex",
+                "status": "Failed",
+                "extendedStatus": "First error: Too many SOQL queries: 101",
+                "numberOfErrors": 3,
+                "totalJobItems": 10,
+                "completedDate": "2026-12-13T02:00:00.000Z"
+              }
+            ]
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Opportunity",
+                "label": "Opportunity"
+              },
+              {
+                "name": "Case",
+                "label": "Case"
+              },
+              {
+                "name": "Lead",
+                "label": "Lead"
+              },
+              {
+                "name": "Account",
+                "label": "Account"
+              },
+              {
+                "name": "User",
+                "label": "User"
+              },
+              {
+                "name": "AsyncApexJob",
+                "label": "Apex Job"
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "callsTool": "get-failed-jobs"
@@ -352,6 +665,77 @@
       },
       {
         "input": "@quickforce-salesforce-toolkit who changed Setup this week?",
+        "mocks": {
+          "get-setup-changes": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "days": 7,
+            "changeCount": 1,
+            "changes": [
+              {
+                "display": "Changed Case page layout Case Layout",
+                "section": "Customize Cases",
+                "action": "changedlayout",
+                "createdBy": "Jane Admin",
+                "createdDate": "2026-12-12T15:00:00.000+0000"
+              }
+            ]
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Opportunity",
+                "label": "Opportunity"
+              },
+              {
+                "name": "Case",
+                "label": "Case"
+              },
+              {
+                "name": "Lead",
+                "label": "Lead"
+              },
+              {
+                "name": "Account",
+                "label": "Account"
+              },
+              {
+                "name": "User",
+                "label": "User"
+              },
+              {
+                "name": "AsyncApexJob",
+                "label": "Apex Job"
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "callsTool": "get-setup-changes"
@@ -360,6 +744,66 @@
       },
       {
         "input": "@quickforce-salesforce-toolkit is Salesforce having issues on my org's instance right now?",
+        "mocks": {
+          "get-trust-status": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "instance": "CS42",
+            "trustPage": "https://status.salesforce.com/instances/CS42",
+            "alerts": []
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Opportunity",
+                "label": "Opportunity"
+              },
+              {
+                "name": "Case",
+                "label": "Case"
+              },
+              {
+                "name": "Lead",
+                "label": "Lead"
+              },
+              {
+                "name": "Account",
+                "label": "Account"
+              },
+              {
+                "name": "User",
+                "label": "User"
+              },
+              {
+                "name": "AsyncApexJob",
+                "label": "Apex Job"
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "callsTool": "get-trust-status"
@@ -368,6 +812,80 @@
       },
       {
         "input": "@quickforce-salesforce-toolkit how close are we to the daily API limit?",
+        "mocks": {
+          "get-org-limits": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "limits": [
+              {
+                "name": "DailyApiRequests",
+                "used": 11200,
+                "max": 15000,
+                "percentUsed": 74.7
+              },
+              {
+                "name": "DataStorageMB",
+                "used": 3,
+                "max": 5,
+                "percentUsed": 60
+              }
+            ]
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Opportunity",
+                "label": "Opportunity"
+              },
+              {
+                "name": "Case",
+                "label": "Case"
+              },
+              {
+                "name": "Lead",
+                "label": "Lead"
+              },
+              {
+                "name": "Account",
+                "label": "Account"
+              },
+              {
+                "name": "User",
+                "label": "User"
+              },
+              {
+                "name": "AsyncApexJob",
+                "label": "Apex Job"
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "callsTool": "get-org-limits"
@@ -376,6 +894,79 @@
       },
       {
         "input": "@quickforce-salesforce-toolkit find Acme",
+        "mocks": {
+          "search-records": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "records": [
+              {
+                "object": "Account",
+                "id": "001000000000001AAA",
+                "name": "Acme Corp"
+              },
+              {
+                "object": "Opportunity",
+                "id": "006000000000001AAA",
+                "name": "Acme Corp renewal",
+                "Amount": 50000
+              }
+            ]
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Opportunity",
+                "label": "Opportunity"
+              },
+              {
+                "name": "Case",
+                "label": "Case"
+              },
+              {
+                "name": "Lead",
+                "label": "Lead"
+              },
+              {
+                "name": "Account",
+                "label": "Account"
+              },
+              {
+                "name": "User",
+                "label": "User"
+              },
+              {
+                "name": "AsyncApexJob",
+                "label": "Apex Job"
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "callsTool": "search-records"
@@ -384,6 +975,106 @@
       },
       {
         "input": "@quickforce-salesforce-toolkit when did Kelvin last log in?",
+        "mocks": {
+          "find-users": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "users": [
+              {
+                "id": "005000000000002AAA",
+                "name": "Integration User",
+                "username": "integration@acme.example.dev",
+                "email": "integration@acme.example",
+                "profile": "Analytics Cloud Integration User",
+                "isActive": true,
+                "userType": "Standard",
+                "lastLogin": "2026-12-12T09:00:00.000+0000"
+              },
+              {
+                "id": "005000000000003AAA",
+                "name": "Kelvin Example",
+                "username": "kelvin@acme.example.dev",
+                "email": "kelvin@acme.example",
+                "profile": "System Administrator",
+                "isActive": true,
+                "userType": "Standard",
+                "lastLogin": "2026-12-13T08:00:00.000+0000"
+              }
+            ]
+          },
+          "get-login-history": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000003AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "userName": "Kelvin Example",
+            "logins": [
+              {
+                "time": "2026-12-13T08:00:00.000+0000",
+                "status": "Success",
+                "loginType": "Application",
+                "sourceIp": "203.0.113.10",
+                "browser": "Chrome",
+                "platform": "Mac OSX"
+              }
+            ]
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Opportunity",
+                "label": "Opportunity"
+              },
+              {
+                "name": "Case",
+                "label": "Case"
+              },
+              {
+                "name": "Lead",
+                "label": "Lead"
+              },
+              {
+                "name": "Account",
+                "label": "Account"
+              },
+              {
+                "name": "User",
+                "label": "User"
+              },
+              {
+                "name": "AsyncApexJob",
+                "label": "Apex Job"
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "or": [
@@ -400,6 +1091,87 @@
       },
       {
         "input": "@quickforce-salesforce-toolkit create a lead for Jane Doe at Acme Corp",
+        "mocks": {
+          "create-record": {
+            "org": "Acme Dev",
+            "orgType": "Sandbox",
+            "created": "Lead",
+            "id": "00Q000000000001AAA",
+            "url": "https://acme--dev.sandbox.my.salesforce.com/lightning/r/Lead/00Q000000000001AAA/view"
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "describe-object": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "object": "Lead",
+            "label": "Lead",
+            "fieldCount": 4,
+            "fields": [
+              {
+                "name": "FirstName",
+                "label": "First Name",
+                "type": "string",
+                "length": 40
+              },
+              {
+                "name": "LastName",
+                "label": "Last Name",
+                "type": "string",
+                "length": 80,
+                "required": true
+              },
+              {
+                "name": "Company",
+                "label": "Company",
+                "type": "string",
+                "length": 255,
+                "required": true
+              },
+              {
+                "name": "Status",
+                "label": "Status",
+                "type": "picklist",
+                "picklistValues": [
+                  "Open - Not Contacted",
+                  "Working - Contacted"
+                ]
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Lead",
+                "label": "Lead"
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "callsTool": "create-record"
@@ -409,6 +1181,163 @@
       },
       {
         "input": "@quickforce-salesforce-toolkit set the priority of case 00001039 to Low",
+        "mocks": {
+          "get-record": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "object": "Case",
+            "objectLabel": "Case",
+            "id": "500000000000001AAA",
+            "url": "https://acme--dev.sandbox.my.salesforce.com/lightning/r/Case/500000000000001AAA/view",
+            "fields": {
+              "CaseNumber": "00001039",
+              "Subject": "Printer not working",
+              "Priority": "High",
+              "Status": "New"
+            }
+          },
+          "update-record": {
+            "org": "Acme Dev",
+            "orgType": "Sandbox",
+            "updated": "Case",
+            "id": "500000000000001AAA",
+            "name": "00001039 · Printer not working",
+            "fields": [
+              "Priority"
+            ],
+            "url": "https://acme--dev.sandbox.my.salesforce.com/lightning/r/Case/500000000000001AAA/view"
+          },
+          "describe-object": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "object": "Case",
+            "label": "Case",
+            "fieldCount": 4,
+            "fields": [
+              {
+                "name": "Subject",
+                "label": "Subject",
+                "type": "string",
+                "length": 255
+              },
+              {
+                "name": "Priority",
+                "label": "Priority",
+                "type": "picklist",
+                "picklistValues": [
+                  "High",
+                  "Medium",
+                  "Low"
+                ]
+              },
+              {
+                "name": "SLAViolation__c",
+                "label": "SLA Violation",
+                "type": "picklist",
+                "custom": true,
+                "picklistValues": [
+                  "No",
+                  "Yes"
+                ]
+              },
+              {
+                "name": "SlaExitDate",
+                "label": "SLA Exit Date",
+                "type": "datetime",
+                "createable": false,
+                "updateable": false
+              }
+            ]
+          },
+          "search-records": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "records": [
+              {
+                "object": "Case",
+                "id": "500000000000001AAA",
+                "name": "00001039: Printer not working"
+              }
+            ]
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "run-soql": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "query": "SELECT Id, CaseNumber, Priority FROM Case WHERE CaseNumber = '00001039'",
+            "totalSize": 1,
+            "returned": 1,
+            "records": [
+              {
+                "Id": "500000000000001AAA",
+                "CaseNumber": "00001039",
+                "Priority": "High"
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Opportunity",
+                "label": "Opportunity"
+              },
+              {
+                "name": "Case",
+                "label": "Case"
+              },
+              {
+                "name": "Lead",
+                "label": "Lead"
+              },
+              {
+                "name": "Account",
+                "label": "Account"
+              },
+              {
+                "name": "User",
+                "label": "User"
+              },
+              {
+                "name": "AsyncApexJob",
+                "label": "Apex Job"
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "callsTool": "update-record"
@@ -418,6 +1347,95 @@
       },
       {
         "input": "@quickforce-salesforce-toolkit freeze the user Integration User",
+        "mocks": {
+          "find-users": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "users": [
+              {
+                "id": "005000000000002AAA",
+                "name": "Integration User",
+                "username": "integration@acme.example.dev",
+                "email": "integration@acme.example",
+                "profile": "Analytics Cloud Integration User",
+                "isActive": true,
+                "userType": "Standard",
+                "lastLogin": "2026-12-12T09:00:00.000+0000"
+              },
+              {
+                "id": "005000000000003AAA",
+                "name": "Kelvin Example",
+                "username": "kelvin@acme.example.dev",
+                "email": "kelvin@acme.example",
+                "profile": "System Administrator",
+                "isActive": true,
+                "userType": "Standard",
+                "lastLogin": "2026-12-13T08:00:00.000+0000"
+              }
+            ]
+          },
+          "freeze-user": {
+            "org": "Acme Dev",
+            "orgType": "Sandbox",
+            "user": "Integration User",
+            "frozen": true,
+            "changed": true
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Opportunity",
+                "label": "Opportunity"
+              },
+              {
+                "name": "Case",
+                "label": "Case"
+              },
+              {
+                "name": "Lead",
+                "label": "Lead"
+              },
+              {
+                "name": "Account",
+                "label": "Account"
+              },
+              {
+                "name": "User",
+                "label": "User"
+              },
+              {
+                "name": "AsyncApexJob",
+                "label": "Apex Job"
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "callsTool": "freeze-user"
@@ -427,6 +1445,67 @@
       },
       {
         "input": "@quickforce-salesforce-toolkit open the Apex Jobs page",
+        "mocks": {
+          "open-in-salesforce": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "opened": "/lightning/setup/AsyncApexJobs/home"
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Opportunity",
+                "label": "Opportunity"
+              },
+              {
+                "name": "Case",
+                "label": "Case"
+              },
+              {
+                "name": "Lead",
+                "label": "Lead"
+              },
+              {
+                "name": "Account",
+                "label": "Account"
+              },
+              {
+                "name": "User",
+                "label": "User"
+              },
+              {
+                "name": "AsyncApexJob",
+                "label": "Apex Job"
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "callsTool": "open-in-salesforce"
@@ -436,12 +1515,118 @@
       },
       {
         "input": "@quickforce-salesforce-toolkit how many open cases do I own?",
+        "mocks": {
+          "describe-object": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "object": "Case",
+            "label": "Case",
+            "fieldCount": 4,
+            "fields": [
+              {
+                "name": "Subject",
+                "label": "Subject",
+                "type": "string",
+                "length": 255
+              },
+              {
+                "name": "Priority",
+                "label": "Priority",
+                "type": "picklist",
+                "picklistValues": [
+                  "High",
+                  "Medium",
+                  "Low"
+                ]
+              },
+              {
+                "name": "SLAViolation__c",
+                "label": "SLA Violation",
+                "type": "picklist",
+                "custom": true,
+                "picklistValues": [
+                  "No",
+                  "Yes"
+                ]
+              },
+              {
+                "name": "SlaExitDate",
+                "label": "SLA Exit Date",
+                "type": "datetime",
+                "createable": false,
+                "updateable": false
+              }
+            ]
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "run-soql": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "query": "SELECT COUNT() FROM Case WHERE IsClosed = false AND OwnerId = '005000000000001AAA'",
+            "count": 4
+          },
+          "find-users": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "users": [
+              {
+                "id": "005000000000001AAA",
+                "name": "Admin Example",
+                "username": "admin@acme.example.dev",
+                "email": "admin@acme.example",
+                "profile": "System Administrator",
+                "isActive": true,
+                "userType": "Standard",
+                "lastLogin": "2026-12-13T08:00:00.000+0000"
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Case",
+                "label": "Case"
+              }
+            ]
+          }
+        },
         "expected": [
           {
             "callsTool": "run-soql"
           },
           {
-            "meetsCriteria": "Counts only cases owned by the signed-in user, using OwnerId"
+            "meetsCriteria": "Says the user owns 4 open cases"
           }
         ],
         "usedAsExample": false
