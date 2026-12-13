@@ -244,11 +244,11 @@ export function escapeSoqlString(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
 
-function escapeSoqlLike(value: string): string {
+export function escapeSoqlLike(value: string): string {
   return escapeSoqlString(value).replace(/([%_])/g, "\\$1");
 }
 
-function escapeSoslSearchTerm(value: string): string {
+export function escapeSoslSearchTerm(value: string): string {
   return value
     .trim()
     .replace(/\\/g, "\\\\")

@@ -283,6 +283,39 @@ export async function getSetupChangesToday(target: string): Promise<SetupChanges
   };
 }
 
+const SALESFORCE_MADE_FILTER = "CreatedBy.Name != null AND CreatedBy.UserType != 'AutomatedProcess'";
+
+/**
+ * Setup Audit Trail entries from the last `days` days, newest first, for the AI tools.
+ * Changes Salesforce makes itself are left out unless `includeSalesforceChanges` is set.
+ * `days` must be a positive whole number; `limit` is at most 200.
+ */
+export async function getSetupChanges(
+  target: string,
+  options: { days?: number; limit?: number; includeSalesforceChanges?: boolean } = {},
+): Promise<(SetupChange & { section?: string; action?: string })[]> {
+  const days = Math.max(1, Math.min(180, Math.floor(options.days ?? 7)));
+  const limit = Math.max(1, Math.min(200, Math.floor(options.limit ?? 50)));
+  const where = [`CreatedDate = LAST_N_DAYS:${days}`];
+  if (!options.includeSalesforceChanges) where.push(SALESFORCE_MADE_FILTER);
+  const conn = await connect(target);
+  const result = await withTimeout(
+    conn.query<SetupAuditTrailRecord & { Section?: string | null }>(
+      `SELECT Action, Section, Display, CreatedDate, CreatedBy.Name FROM SetupAuditTrail WHERE ${where.join(" AND ")} ` +
+        `ORDER BY CreatedDate DESC LIMIT ${limit}`,
+    ),
+    QUERY_TIMEOUT_MS,
+    "Setup changes query",
+  );
+  return result.records.map((r) => ({
+    display: r.Display?.replace(/\s+/g, " ").trim() || r.Action || "Setup change",
+    section: r.Section || undefined,
+    action: r.Action || undefined,
+    createdBy: r.CreatedBy?.Name?.trim() || undefined,
+    createdDate: r.CreatedDate,
+  }));
+}
+
 /**
  * Failed jobs, limits, Setup changes and Trust alerts, fetched in parallel. One failing part doesn't hide the
  * others. It throws {@link OrgHealthUnavailableError}, carrying the Trust alerts, when connecting fails or both

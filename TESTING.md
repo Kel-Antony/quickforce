@@ -83,6 +83,12 @@ Raycast will open the extension in development mode. From Raycast, search for co
     - **My Deals:** confirm past-due opportunities show first with red rings and amounts. Right-click the card, choose **Push Close Date 1 Week** on a test opportunity, and check the new date in Salesforce.
     - **Pending Approvals:** submit a record for approval with you as approver. Approve from the widget (after the confirmation), then try **Reject with Comment** on another, which should open the Pending Approvals command with the comment form.
 
+11. Raycast AI (needs Raycast Pro or your own AI key): in Raycast AI, type `@quickforce` and try:
+    - "Which of my orgs is the default?" (lists your orgs)
+    - "How many open opportunities do I have?" (it should describe the object or count with SOQL, and name the org)
+    - "Did any Apex jobs fail this week?", "Who changed Setup today?", "How much data storage is used?"
+    - Ask it to delete or update a record: it should say it can't, because the tools only read.
+
 ## Safety Notes
 
 - Prefer testing in a sandbox, scratch org, or dev org.

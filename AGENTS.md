@@ -92,6 +92,9 @@ Two ways to reach Salesforce:
 | `org-health:instance:<username>`            | `{ instance, fetchedAt }`, 7-day TTL                            | username     | Org Health widget                                                          |
 | `current-user-id:<username>`                | Salesforce user ID                                              | username     | `getCurrentUserId` (My Day, Pending Approvals)                             |
 | `my-day:closed-status:<username>`           | `{ value, fetchedAt }`, 7-day TTL, Task status API name         | username     | My Day, on Mark Complete only                                              |
+| `org-type:<username>`                       | `{ value, fetchedAt }`, 7-day TTL, e.g. "Developer Edition"     | username     | AI tools (`withToolOrg`)                                                   |
+
+Raycast `Cache` namespace `ai-describe` holds the AI tools' global describe and object describes (`global:<username>`, `describe:<username>:<object>`) for 24 hours. It's a cache, not LocalStorage, because describes are large.
 
 Some entries are keyed by username and some by alias. If a user renames an alias, their query history, recent records and picklist cache no longer match that org. Use **username** for anything new.
 
@@ -177,6 +180,17 @@ All have `interval: "15m"` and an `org` text preference (blank = the default org
 - `AsyncApexJob` with the job-type filter can be queried. `SELECT COUNT() FROM SetupAuditTrail WHERE CreatedDate = TODAY …` works too.
 - Trust API at `api.status.salesforce.com/v1/instances/{key}/status`: public, needs no sign-in. Maintenances marked `fullyAvailable` are hidden, because they're noise.
 
+## 8b. Raycast AI tools (Phase 1, read-only)
+
+`tools` in `package.json` maps each name to `src/tools/<name>.ts`; `ai.instructions` and `ai.evals` are there too. Each tool's `Input` type and JSDoc are what the model reads, so keep them precise. Users call them with `@quickforce` in Raycast AI.
+
+- **Tools:** `list-orgs`, `search-objects`, `describe-object`, `run-soql` (also Tooling API), `search-records`, `get-record` (object from the ID prefix), `find-users`, `get-login-history`, `get-org-limits`, `get-failed-jobs`, `get-setup-changes`, `get-trust-status`.
+- **Shared code:** `src/lib/ai-tools.ts`. `withToolOrg(org, fn)` resolves the org like widgets do (blank = default), connects, runs `fn` with a 20 s timeout and returns `{ org, username, orgType, instanceUrl, ...result }`. Errors are rethrown as plain sentences (`toolErrorMessage`); query errors keep Salesforce's error code (`salesforceErrorText`), because the model needs it to fix the query.
+- **Read-only by construction:** no tool writes. `prepareReadOnlyQuery` accepts one `SELECT` only (no semicolons, no `FOR UPDATE/VIEW/REFERENCE`) and adds `LIMIT 200` when the outer query has no LIMIT or OFFSET. Results are cut to 200 rows, text to 500 characters, child subqueries to 20 rows.
+- `get-trust-status` doesn't connect to the org first, so it still answers during an outage (it uses the cached instance name).
+- Writes are Phase 2 (`planning/raycast-ai-tools.md`): each must export a `confirmation` naming the org and marking production.
+- `npx ray evals` runs the evals with real AI; it hasn't been run yet.
+
 ## 9. Files at a glance
 
 ```
@@ -192,6 +206,7 @@ src/
   lib/approvals.ts         pending approvals, approve/reject
   lib/my-cases.ts          open cases, milestones, close case
   lib/my-deals.ts          open opportunities this month, push close date
+  lib/ai-tools.ts          AI tools: org envelope, errors, read-only SOQL checks, describe cache
   list-orgs.tsx            Manage Salesforce Orgs (main hub)
   add-org.tsx              Add Org form (sf org login web)
   edit-org.tsx             Edit org display settings
@@ -206,6 +221,7 @@ src/
   menu-bar-limits.tsx      menu bar limits
   widgets/org-health.tsx, my-day.tsx, pinned-report.tsx, approvals.tsx,
                            my-cases.tsx, my-deals.tsx
+  tools/*.ts               Raycast AI tools (section 8b)
 assets/ (icon)   metadata/ (Store screenshots, 2000x1250)   media/screenshots/ (README images)
 planning/        internal plans, not committed
 ```

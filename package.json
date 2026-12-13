@@ -216,5 +216,152 @@
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
+  },
+  "tools": [
+    {
+      "name": "list-orgs",
+      "title": "List Orgs",
+      "description": "Lists the Salesforce orgs you're logged in to, with aliases, labels, the default org and scratch org expiry dates."
+    },
+    {
+      "name": "search-objects",
+      "title": "Search Objects",
+      "description": "Finds Salesforce object API names from a plain name, such as \"opportunity products\"."
+    },
+    {
+      "name": "describe-object",
+      "title": "Describe Object",
+      "description": "Lists an object's fields, types, picklist values and relationships, so queries use exact names."
+    },
+    {
+      "name": "run-soql",
+      "title": "Run SOQL Query",
+      "description": "Runs a read-only SOQL query and returns up to 200 rows."
+    },
+    {
+      "name": "search-records",
+      "title": "Search Records",
+      "description": "Searches Accounts, Contacts, Opportunities, Leads and Cases by keyword."
+    },
+    {
+      "name": "get-record",
+      "title": "Get Record",
+      "description": "Gets one record by ID, working out its object from the ID."
+    },
+    {
+      "name": "find-users",
+      "title": "Find Users",
+      "description": "Finds users by name, email or username, with profile, role, status and last login."
+    },
+    {
+      "name": "get-login-history",
+      "title": "Get Login History",
+      "description": "Shows a user's last 20 login attempts, with status and source."
+    },
+    {
+      "name": "get-org-limits",
+      "title": "Get Org Limits",
+      "description": "Shows the org's limits, such as API requests and storage, as used, max and percent."
+    },
+    {
+      "name": "get-failed-jobs",
+      "title": "Get Failed Apex Jobs",
+      "description": "Lists async Apex jobs that failed or finished with errors."
+    },
+    {
+      "name": "get-setup-changes",
+      "title": "Get Setup Changes",
+      "description": "Lists recent Setup Audit Trail changes: who changed what, and when."
+    },
+    {
+      "name": "get-trust-status",
+      "title": "Get Trust Status",
+      "description": "Checks Salesforce Trust for incidents and maintenance on the org's instance."
+    }
+  ],
+  "ai": {
+    "instructions": "You help Salesforce admins, developers and users look things up in their own Salesforce orgs. These tools only read: they can't change anything in Salesforce. Always say which org an answer came from (the `org` field), and say so when it's a Production org. When the user names an org loosely (\"prod\", \"my sandbox\"), call list-orgs and pick the matching alias or label; if it's unclear, ask. Before writing SOQL on an object you haven't described in this chat, call describe-object to get exact field and relationship names; if you don't know the object's API name, call search-objects first. Prefer COUNT() or GROUP BY for \"how many\" questions instead of fetching rows. If a query fails, read Salesforce's error code, fix the query and try once more. Dates in results are UTC; convert them to the user's time zone when it matters. When you return records, link them with the `url` field or `<instanceUrl>/lightning/r/<Object>/<Id>/view`.",
+    "evals": [
+      {
+        "input": "@quickforce-salesforce-toolkit which of my orgs is the default?",
+        "expected": [
+          {
+            "callsTool": "list-orgs"
+          }
+        ]
+      },
+      {
+        "input": "@quickforce-salesforce-toolkit how many open opportunities over 50k close this quarter?",
+        "expected": [
+          {
+            "callsTool": "run-soql"
+          }
+        ]
+      },
+      {
+        "input": "@quickforce-salesforce-toolkit what fields on Case relate to SLA?",
+        "expected": [
+          {
+            "callsTool": "describe-object"
+          }
+        ]
+      },
+      {
+        "input": "@quickforce-salesforce-toolkit did any batch jobs fail today?",
+        "expected": [
+          {
+            "callsTool": "get-failed-jobs"
+          }
+        ]
+      },
+      {
+        "input": "@quickforce-salesforce-toolkit who changed Setup this week?",
+        "expected": [
+          {
+            "callsTool": "get-setup-changes"
+          }
+        ]
+      },
+      {
+        "input": "@quickforce-salesforce-toolkit is Salesforce having issues on my org's instance right now?",
+        "expected": [
+          {
+            "callsTool": "get-trust-status"
+          }
+        ]
+      },
+      {
+        "input": "@quickforce-salesforce-toolkit how close are we to the daily API limit?",
+        "expected": [
+          {
+            "callsTool": "get-org-limits"
+          }
+        ]
+      },
+      {
+        "input": "@quickforce-salesforce-toolkit find Acme",
+        "expected": [
+          {
+            "callsTool": "search-records"
+          }
+        ]
+      },
+      {
+        "input": "@quickforce-salesforce-toolkit when did Kelvin last log in?",
+        "expected": [
+          {
+            "or": [
+              {
+                "callsTool": "get-login-history"
+              },
+              {
+                "callsTool": "find-users"
+              }
+            ]
+          }
+        ],
+        "usedAsExample": false
+      }
+    ]
   }
 }

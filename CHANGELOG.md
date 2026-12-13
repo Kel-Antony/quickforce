@@ -10,6 +10,7 @@
 - **Pending Approvals widget** - Approval requests waiting on you or your queues, with Approve and Reject on the card.
 - **My Cases widget** - Your open cases, with breached and escalated ones first and time left on the next milestone. Close a case from the card.
 - **My Deals widget** - Your open opportunities closing this month, past-due ones first, with their amounts. Push a close date out a week from the card.
+- **Ask Raycast AI** - Type `@quickforce` in Raycast AI to ask about your orgs in plain language: run read-only SOQL, describe objects and fields, search and fetch records, look up users and login history, and check limits, failed Apex jobs, Setup changes and Salesforce Trust status. The tools only read.
 - **Pending Approvals command** - Approve or reject with an optional comment. The widget's "with Comment" actions open it.
 - Each widget has an **Org** setting to watch a specific org instead of the sf CLI default.
 
