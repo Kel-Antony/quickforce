@@ -87,7 +87,10 @@ Raycast will open the extension in development mode. From Raycast, search for co
     - "Which of my orgs is the default?" (lists your orgs)
     - "How many open opportunities do I have?" (it should describe the object or count with SOQL, and name the org)
     - "Did any Apex jobs fail this week?", "Who changed Setup today?", "How much data storage is used?"
-    - Ask it to delete or update a record: it should say it can't, because the tools only read.
+    - In a dev org or sandbox: "Create a lead named QF Test AI at QF Test Co". Check the confirmation lists the org and every field, then accept and open the link.
+    - "Change that lead's status to Working - Contacted": the confirmation shows the old and new value.
+    - Ask it to delete a record: it should say it can't.
+    - Production check: with **Allow AI to Change Production Orgs** off, ask for a change in a production org. The confirmation says it can't run, and nothing changes.
 
 ## Safety Notes
 

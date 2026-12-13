@@ -189,10 +189,17 @@ QuickForce gives Raycast AI tools to look things up in your orgs. Type `@quickfo
 - "Who changed Setup this week?"
 - "Is Salesforce having issues on my org's instance?"
 - "When did Jane last log in, and did it fail?"
+- "Create a lead for Jane Doe at Acme in my sandbox"
+- "Set case 00001039 to Low priority"
+- "Freeze the user john@acme.com in my sandbox"
 
 The tools list your orgs, find objects and fields, run SOQL (including Tooling API queries), search and fetch records, look up users and their logins, and check limits, failed Apex jobs, Setup changes and Salesforce Trust. Name an org ("in prod", "in FlwDevOrg") or leave it out to use your default org; answers always say which org they came from.
 
-The tools **only read**. Queries must be a single `SELECT` and return at most 200 rows. They use the same sf CLI logins as everything else, so no new sign-in is needed. Using AI extensions needs Raycast Pro or your own AI provider key.
+It can also make small changes: create and update records, freeze or unfreeze users, reset a user's password, and open a record or Setup page in your browser. **Every change shows a confirmation first** with the org, the record and each field's old and new value, and nothing happens until you accept. AI can't delete records, deploy, run Apex or change permissions.
+
+**Production orgs are protected:** AI can't change them unless you turn on **Allow AI to Change Production Orgs** in QuickForce's extension settings. Sandboxes, scratch orgs and Developer Edition orgs work right away. When an org's type can't be checked, it's treated as production.
+
+Queries must be a single `SELECT` and return at most 200 rows. The tools use the same sf CLI logins as everything else, so no new sign-in is needed. Using AI extensions needs Raycast Pro or your own AI provider key.
 
 ---
 

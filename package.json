@@ -15,6 +15,17 @@
     "Productivity"
   ],
   "license": "MIT",
+  "preferences": [
+    {
+      "name": "allowAiProductionChanges",
+      "title": "AI Tools",
+      "label": "Allow AI to Change Production Orgs",
+      "description": "Let Raycast AI create and update records and change users in production orgs. Off by default: AI can then change only sandboxes, scratch orgs and Developer Edition orgs. Every change asks for confirmation either way.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    }
+  ],
   "commands": [
     {
       "name": "list-orgs",
@@ -277,10 +288,35 @@
       "name": "get-trust-status",
       "title": "Get Trust Status",
       "description": "Checks Salesforce Trust for incidents and maintenance on the org's instance."
+    },
+    {
+      "name": "create-record",
+      "title": "Create Record",
+      "description": "Creates a Salesforce record from field values, after you confirm every field."
+    },
+    {
+      "name": "update-record",
+      "title": "Update Record",
+      "description": "Changes fields on a record, after you confirm each old and new value."
+    },
+    {
+      "name": "freeze-user",
+      "title": "Freeze or Unfreeze User",
+      "description": "Freezes a user so they can't log in, or unfreezes them, after you confirm."
+    },
+    {
+      "name": "reset-password",
+      "title": "Reset User Password",
+      "description": "Makes a user set a new password at their next login, after you confirm."
+    },
+    {
+      "name": "open-in-salesforce",
+      "title": "Open in Salesforce",
+      "description": "Opens a record, list view or Setup page in your browser, already signed in."
     }
   ],
   "ai": {
-    "instructions": "You help Salesforce admins, developers and users look things up in their own Salesforce orgs. These tools only read: they can't change anything in Salesforce. Always say which org an answer came from (the `org` field), and say so when it's a Production org. When the user names an org loosely (\"prod\", \"my sandbox\"), call list-orgs and pick the matching alias or label; if it's unclear, ask. Before writing SOQL on an object you haven't described in this chat, call describe-object to get exact field and relationship names; if you don't know the object's API name, call search-objects first. Prefer COUNT() or GROUP BY for \"how many\" questions instead of fetching rows. If a query fails, read Salesforce's error code, fix the query and try once more. Dates in results are UTC; convert them to the user's time zone when it matters. When you return records, link them with the `url` field or `<instanceUrl>/lightning/r/<Object>/<Id>/view`.",
+    "instructions": "You help Salesforce admins, developers and users look things up and make small changes in their own Salesforce orgs. Always say which org an answer came from (the `org` field), and say so when it's a Production org. When the user names an org loosely (\"prod\", \"my sandbox\"), call list-orgs and pick the matching alias or label; if it's unclear, ask. Before writing SOQL on an object you haven't described in this chat, call describe-object to get exact field and relationship names; if you don't know the object's API name, call search-objects first. Prefer COUNT() or GROUP BY for \"how many\" questions instead of fetching rows. If a query fails, read Salesforce's error code, fix the query and try once more. Dates in results are UTC; convert them to the user's time zone when it matters. When you return records, link them with the `url` field or `<instanceUrl>/lightning/r/<Object>/<Id>/view`. Only change data (create-record, update-record, freeze-user, reset-password) when the user clearly asked for that change; never as a side effect of a question. Before a change, describe the object so field names and required fields are right, and find the exact record or user; if several match, ask which one. Changes to production orgs are off unless the user turned them on in QuickForce's settings; if a tool says so, pass that on instead of retrying. You can't delete records, deploy, run Apex or change permissions; say so and suggest Salesforce instead. To show the user a record or page, call open-in-salesforce.",
     "evals": [
       {
         "input": "@quickforce-salesforce-toolkit which of my orgs is the default?",
@@ -361,6 +397,42 @@
           }
         ],
         "usedAsExample": false
+      },
+      {
+        "input": "@quickforce-salesforce-toolkit create a lead for Jane Doe at Acme Corp",
+        "expected": [
+          {
+            "callsTool": "create-record"
+          }
+        ],
+        "usedAsExample": true
+      },
+      {
+        "input": "@quickforce-salesforce-toolkit set the priority of case 00001039 to Low",
+        "expected": [
+          {
+            "callsTool": "update-record"
+          }
+        ],
+        "usedAsExample": true
+      },
+      {
+        "input": "@quickforce-salesforce-toolkit freeze the user Integration User",
+        "expected": [
+          {
+            "callsTool": "freeze-user"
+          }
+        ],
+        "usedAsExample": false
+      },
+      {
+        "input": "@quickforce-salesforce-toolkit open the Apex Jobs page",
+        "expected": [
+          {
+            "callsTool": "open-in-salesforce"
+          }
+        ],
+        "usedAsExample": true
       }
     ]
   }
