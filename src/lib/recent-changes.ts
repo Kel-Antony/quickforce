@@ -86,8 +86,13 @@ const SF_ID = /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/;
 export async function getRecentSetupChanges(target: string, limit = 10): Promise<SetupChange[]> {
   const conn = await getConnection(target);
   const n = Math.max(1, Math.min(200, Math.floor(limit)));
+  // Skip changes Salesforce makes itself: release tasks and limit changes come from a
+  // hidden internal user (CreatedBy.Name is null), and recalculations from Automated Process.
+  // Integration users that agents act through are real users and stay in.
   const result = await conn.query<SetupAuditTrailRecord>(
-    `SELECT Id, Action, Section, Display, CreatedDate, CreatedBy.Name, DelegateUser FROM SetupAuditTrail ORDER BY CreatedDate DESC LIMIT ${n}`,
+    "SELECT Id, Action, Section, Display, CreatedDate, CreatedBy.Name, DelegateUser FROM SetupAuditTrail " +
+      "WHERE CreatedBy.Name != null AND CreatedBy.UserType != 'AutomatedProcess' " +
+      `ORDER BY CreatedDate DESC LIMIT ${n}`,
   );
   return result.records.map((r) => ({
     kind: "setup",
