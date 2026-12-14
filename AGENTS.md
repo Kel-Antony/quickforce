@@ -4,7 +4,7 @@ Read this before changing anything. It explains how the extension actually works
 
 ## 1. What this is
 
-QuickForce is a Raycast extension for Salesforce ("QuickForce - Salesforce Toolkit", slug `quickforce-salesforce-toolkit`, author `kelant`). It's live in the Raycast Store. It's TypeScript and React on the Raycast API, and it supports macOS and Windows.
+QuickForce is a Raycast extension for Salesforce ("QuickForce - Salesforce Toolkit", slug `quickforce-salesforce-toolkit`, author `kelant`). It's live in the Raycast Store. It's TypeScript and React on the Raycast API, and it's macOS-only: Windows was removed from `platforms` on 2026-12-14 until the sf CLI works there (section 12).
 
 - **Repo:** https://github.com/Kel-Antony/quickforce (owner Kel-Antony). Work on branches and open PRs into `main`.
 - **Store copy:** `extensions/quickforce-salesforce-toolkit` in `raycast/extensions`. Raycast staff sometimes commit to it directly (dependency and security bumps, description rewrites). Run `npx ray pull-contributions` before every publish, or their changes get overwritten.
@@ -19,7 +19,7 @@ QuickForce is a Raycast extension for Salesforce ("QuickForce - Salesforce Toolk
 4. **Escape everything that goes into SOQL or SOSL.** Use `escapeSoqlString`, `escapeSoqlLike` or `escapeSoslSearchTerm`, and check IDs with `isSalesforceId`. These helpers are private to `sfdx.ts`, so export them before using them elsewhere instead of copying them.
 5. **Ask before anything that changes Salesforce data.** Every user action that writes (freeze, deactivate, reset password, Login As, logout) asks with `confirmAlert` first. Keep that for new ones.
 6. **Don't change what's stored in LocalStorage** (key names or value shapes, section 6) without a migration. Users already have data saved in the old format.
-7. **Keep Windows working:** use `cmdShortcut()` or `platformShortcut()` for keyboard shortcuts, not macOS-only modifiers.
+7. **Keep Windows in mind:** it's off for now, but use `cmdShortcut()` or `platformShortcut()` for keyboard shortcuts, not macOS-only modifiers.
 8. **Before saying a change is done:** run `npm run build` and `npm run lint`, both must pass, and run Prettier (`printWidth` 120). Test against a dev org or sandbox, never production.
 9. **Don't commit** `raycast-env.d.ts` (generated), `node_modules`, or `planning/` (internal notes).
 
@@ -262,7 +262,7 @@ Store screenshots go in `metadata/`.
 
 ## 11. Known issues (not fixed; flag them, don't silently change behavior)
 
-- **Windows and the CLI:** probably broken, and left for later. Section 12 has the full write-up and the proposed fix.
+- **Windows and the CLI:** probably broken, so Windows is off in `platforms` (2026-12-14). Turn it back on only after the fix is tested on Windows. Section 12 has the full write-up and the proposed fix.
 - **`runSOQL` hides Salesforce error codes** (section 5).
 - **Scratch orgs signed in with `sf org login web`** (not created from a Dev Hub on this machine) have no `isScratchOrg` in their auth file, so they only get expiry tags when placed in the "Scratch Orgs" section, and then only if the auth file has an expiration date.
 

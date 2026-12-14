@@ -1,6 +1,6 @@
 # QuickForce Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets and Raycast AI] - {PR_MERGE_DATE}
 
 ### Added
 
@@ -17,6 +17,7 @@
 ### Changed
 
 - Updated to Raycast API 2.16, which adds widget support.
+- QuickForce is macOS-only for now. Adding orgs, logging out and setting the default org don't work on Windows yet, so Windows is off until that's fixed and tested.
 
 ### Fixed
 
