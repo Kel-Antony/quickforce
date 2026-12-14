@@ -147,7 +147,7 @@ Approval requests waiting on you or your queues, oldest first. Approve or reject
 
 ## Widgets
 
-Widgets show at the top of Raycast's root search when the search bar is empty. Add them with **Manage Widgets** (Raycast 2.16 or later). Each widget has an **Org** setting: leave it blank to follow your sf CLI default org, or enter an alias or username to watch a specific org.
+Widgets show at the top of Raycast's root search when the search bar is empty. Add them with **Manage Widgets** (Raycast 2.16 or later). Each widget has an **Org** setting: leave it blank to follow your sf CLI default org, or enter an alias, username or the label you gave the org in QuickForce to watch a specific org.
 
 ### Org Health
 

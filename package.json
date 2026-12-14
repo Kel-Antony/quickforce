@@ -19,7 +19,7 @@
       "name": "allowAiProductionChanges",
       "title": "AI Tools",
       "label": "Allow AI to Change Production Orgs",
-      "description": "Let Raycast AI create and update records and change users in production orgs. Off by default: AI can then change only sandboxes, scratch orgs and Developer Edition orgs. Every change asks for confirmation either way.",
+      "description": "Let Raycast AI create and update records and change users in production orgs. Off by default: AI can then change only sandboxes, scratch orgs and Developer Edition orgs. Raycast asks before each change unless your AI tool permissions skip confirmations; choose Ask there to confirm every change.",
       "type": "checkbox",
       "default": false,
       "required": false
@@ -102,7 +102,7 @@
         {
           "name": "org",
           "title": "Org",
-          "description": "Alias or username of the org to watch. Leave blank to use your sf CLI default org.",
+          "description": "Alias, username or QuickForce label of the org to watch. Leave blank to use your sf CLI default org.",
           "type": "textfield",
           "required": false,
           "placeholder": "Default org"
@@ -118,7 +118,7 @@
         {
           "name": "org",
           "title": "Org",
-          "description": "Alias or username of the org to use. Leave blank to use your sf CLI default org.",
+          "description": "Alias, username or QuickForce label of the org to use. Leave blank to use your sf CLI default org.",
           "type": "textfield",
           "required": false,
           "placeholder": "Default org"
@@ -134,7 +134,7 @@
         {
           "name": "org",
           "title": "Org",
-          "description": "Alias or username of the org to use. Leave blank to use your sf CLI default org.",
+          "description": "Alias, username or QuickForce label of the org to use. Leave blank to use your sf CLI default org.",
           "type": "textfield",
           "required": false,
           "placeholder": "Default org"
@@ -166,7 +166,7 @@
         {
           "name": "org",
           "title": "Org",
-          "description": "Alias or username of the org to use. Leave blank to use your sf CLI default org.",
+          "description": "Alias, username or QuickForce label of the org to use. Leave blank to use your sf CLI default org.",
           "type": "textfield",
           "required": false,
           "placeholder": "Default org"
@@ -182,7 +182,7 @@
         {
           "name": "org",
           "title": "Org",
-          "description": "Alias or username of the org to use. Leave blank to use your sf CLI default org.",
+          "description": "Alias, username or QuickForce label of the org to use. Leave blank to use your sf CLI default org.",
           "type": "textfield",
           "required": false,
           "placeholder": "Default org"
@@ -198,7 +198,7 @@
         {
           "name": "org",
           "title": "Org",
-          "description": "Alias or username of the org to use. Leave blank to use your sf CLI default org.",
+          "description": "Alias, username or QuickForce label of the org to use. Leave blank to use your sf CLI default org.",
           "type": "textfield",
           "required": false,
           "placeholder": "Default org"

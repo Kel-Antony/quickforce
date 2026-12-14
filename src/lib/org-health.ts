@@ -200,11 +200,14 @@ export async function getOrgInstanceName(target: string, username: string): Prom
   return instance;
 }
 
-/** Trust alerts for the org's instance. Never throws: any failure yields no alerts. */
+/**
+ * Trust alerts for the org's instance. Never throws: any failure yields no alerts, with `trustError` set so an
+ * empty list isn't mistaken for an all-clear.
+ */
 export async function getOrgTrustAlerts(
   target: string,
   username: string,
-): Promise<{ instanceName?: string; alerts: TrustAlert[] }> {
+): Promise<{ instanceName?: string; alerts: TrustAlert[]; trustError?: string }> {
   let instanceName: string | undefined;
   try {
     const alerts = await withTimeout(
@@ -216,8 +219,8 @@ export async function getOrgTrustAlerts(
       "Trust lookup",
     );
     return { instanceName, alerts };
-  } catch {
-    return { instanceName, alerts: [] };
+  } catch (error) {
+    return { instanceName, alerts: [], trustError: error instanceof Error ? error.message : String(error) };
   }
 }
 

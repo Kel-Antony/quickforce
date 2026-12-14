@@ -1,5 +1,6 @@
 import { Tool } from "@raycast/api";
 import {
+  assertWritableObject,
   convertFieldValues,
   describeObject,
   displayValue,
@@ -20,7 +21,9 @@ type Input = {
 
 async function plan(input: Input) {
   const target = await resolveWriteTarget(input.org);
+  assertWritableObject(input.objectName.trim());
   const description = await describeObject(target.org, target.conn, input.objectName.trim());
+  assertWritableObject(description.name);
   const values = convertFieldValues(description, input.fields, "create");
   return { target, description, values };
 }

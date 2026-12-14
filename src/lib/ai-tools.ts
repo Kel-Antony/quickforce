@@ -173,13 +173,21 @@ function isAggregateQuery(soql: string, outer: string): boolean {
 export function prepareReadOnlyQuery(soql: string): string {
   const query = soql.trim().replace(/;+\s*$/, "");
   if (!/^select\s/i.test(query)) throw new Error("Only SELECT queries are allowed.");
-  if (query.includes(";")) throw new Error("Send one query at a time, without semicolons.");
-  const outer = outerQuery(query);
+  // Check the query with its quoted text blanked out, so a value like INCLUDES ('A;B') or 'limit 5' isn't
+  // mistaken for query syntax.
+  const bare = blankStringLiterals(query);
+  if (bare.includes(";")) throw new Error("Send one query at a time, without semicolons.");
+  const outer = outerQuery(bare);
   if (/\bfor\s+(update|view|reference)\b/i.test(outer)) {
     throw new Error("FOR UPDATE, FOR VIEW and FOR REFERENCE aren't allowed: queries here only read.");
   }
-  if (/\blimit\s+\d+/i.test(outer) || /\boffset\s+\d+/i.test(outer) || isAggregateQuery(query, outer)) return query;
+  if (/\blimit\s+\d+/i.test(outer) || /\boffset\s+\d+/i.test(outer) || isAggregateQuery(bare, outer)) return query;
   return `${query} LIMIT ${MAX_ROWS}`;
+}
+
+/** Replace the contents of every quoted string (with \' escapes) by nothing, keeping the quotes. */
+export function blankStringLiterals(soql: string): string {
+  return soql.replace(/'(?:\\.|[^'\\])*'/g, "''");
 }
 
 // ---------- Describe cache ----------
@@ -254,7 +262,8 @@ export interface ObjectDescription {
 
 /** One object's fields and child relationships, trimmed to what helps write SOQL. Cached 24 hours. */
 export async function describeObject(org: WidgetOrg, conn: Connection, objectName: string): Promise<ObjectDescription> {
-  return cachedJson(`describe2:${org.org.username}:${objectName.toLowerCase()}`, async () => {
+  // describe3: picklists keep every active value (describe2 kept only the first 50).
+  return cachedJson(`describe3:${org.org.username}:${objectName.toLowerCase()}`, async () => {
     const d = await conn.describe(objectName);
     return {
       name: d.name,
@@ -272,7 +281,7 @@ export async function describeObject(org: WidgetOrg, conn: Connection, objectNam
         if (!f.createable) field.createable = false;
         if (!f.updateable) field.updateable = false;
         const active = (f.picklistValues ?? []).filter((p) => p.active).map((p) => p.value);
-        if (active.length > 0) field.picklistValues = active.slice(0, 50);
+        if (active.length > 0) field.picklistValues = active;
         return field;
       }),
       childRelationships: (d.childRelationships ?? [])
@@ -372,17 +381,64 @@ export function convertFieldValues(
     }
     if ((field.type === "picklist" || field.type === "multipicklist") && field.picklistValues) {
       const parts = field.type === "multipicklist" ? text.split(";").map((p) => p.trim()) : [text];
+      const values = field.picklistValues;
       const fixed = parts.map((part) => {
-        const match = field.picklistValues?.find((v) => v.toLowerCase() === part.toLowerCase());
-        if (!match) {
-          throw new Error(`"${part}" isn't a value of ${field.name}. Values: ${field.picklistValues?.join(", ")}.`);
-        }
-        return match;
+        const match = values.find((v) => v.toLowerCase() === part.toLowerCase());
+        // Only listed values, even when Salesforce would accept others (most standard picklists aren't
+        // restricted), so a typo by the AI doesn't save a junk value.
+        if (match) return match;
+        const shown =
+          values.length > 50 ? `${values.slice(0, 50).join(", ")}, … (${values.length} in all)` : values.join(", ");
+        throw new Error(`"${part}" isn't a value of ${field.name}. Values: ${shown}.`);
       });
       return { name: field.name, label: field.label, value: fixed.join(";") };
     }
     return { name: field.name, label: field.label, value: text };
   });
+}
+
+// Objects the AI must never create or change: users, permissions, sharing, licences and org setup. Raycast can run
+// write tools without showing our confirmation, so this check is what stops a permission or sharing change.
+const PROTECTED_OBJECTS = new Set(
+  [
+    "Organization",
+    "Profile",
+    "Group",
+    "GroupMember",
+    "QueueSobject",
+    "Territory2",
+    "ConnectedApplication",
+    "NamedCredential",
+    "ExternalCredential",
+    "ExternalDataSource",
+    "RemoteProxy",
+    "CspTrustedSite",
+    "CorsWhitelistEntry",
+    "Domain",
+    "Network",
+    "NetworkMember",
+    "Site",
+  ].map((n) => n.toLowerCase()),
+);
+const PROTECTED_PATTERNS = [
+  /^User/i,
+  /Permission/i,
+  /License/i,
+  /Share$/i,
+  /^Setup/i,
+  /^Auth/i,
+  /^Login/i,
+  /^Session/i,
+];
+
+/** Throw when the AI tools may not create or change records of this object. Custom objects (`__c`) are allowed. */
+export function assertWritableObject(objectName: string): void {
+  if (/__c$/i.test(objectName)) return;
+  if (PROTECTED_OBJECTS.has(objectName.toLowerCase()) || PROTECTED_PATTERNS.some((p) => p.test(objectName))) {
+    throw new Error(
+      `QuickForce AI can't create or change ${objectName} records: users, permissions, sharing and setup are off limits. Do this in Salesforce Setup.`,
+    );
+  }
 }
 
 /** Show a value in a confirmation: "(empty)" for null, and long text cut. */

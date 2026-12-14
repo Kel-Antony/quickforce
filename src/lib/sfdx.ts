@@ -103,6 +103,8 @@ export interface SalesforceOrg {
   orgId: string;
   instanceUrl: string;
   isDefaultUsername: boolean;
+  // Every alias of the org (alias above is the first one).
+  aliases?: string[];
   // From the local auth file (true when it was created from a Dev Hub on this
   // machine). Undefined when the auth file couldn't be read.
   isScratchOrg?: boolean;
@@ -229,6 +231,7 @@ export async function listOrgs(): Promise<SalesforceOrg[]> {
       orgId: auth.orgId || "",
       instanceUrl: auth.instanceUrl || "",
       isDefaultUsername: auth.username === defaultUsername,
+      aliases: auth.aliases ?? [],
       isScratchOrg: auth.isScratchOrg,
     }));
   } catch (error) {

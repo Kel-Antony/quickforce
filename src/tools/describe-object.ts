@@ -52,7 +52,12 @@ export default async function tool(input: Input) {
       object: description.name,
       label: description.label,
       fieldCount: description.fields.length,
-      fields,
+      // Long picklists (countries, for example) are cut to 50 values to keep the answer small.
+      fields: fields.map((f) =>
+        f.picklistValues && f.picklistValues.length > 50
+          ? { ...f, picklistValues: f.picklistValues.slice(0, 50), picklistValueCount: f.picklistValues.length }
+          : f,
+      ),
       childRelationships:
         words.length === 0
           ? description.childRelationships.filter((c) => !NOISE_CHILD.test(c.childObject)).slice(0, 30)
