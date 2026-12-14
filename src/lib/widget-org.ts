@@ -28,23 +28,36 @@ export class WidgetOrgError extends Error {
 
 /**
  * Resolve the org a widget should read from.
- * @param preferredOrg the widget's "org" preference: an alias or username. Blank means the sf CLI default org.
+ * @param preferredOrg an alias (any of the org's aliases), username or QuickForce label, matched in that order and
+ * ignoring case. Blank means the sf CLI default org. A label shared by several orgs is refused as unclear.
  */
 export async function resolveWidgetOrg(preferredOrg?: string): Promise<WidgetOrg> {
   const wanted = preferredOrg?.trim();
   const orgs = await listOrgs();
 
+  const metadata = await getAllOrgMetadata();
   let org: SalesforceOrg | undefined;
   if (wanted) {
     const lower = wanted.toLowerCase();
-    org = orgs.find((o) => o.alias.toLowerCase() === lower || o.username.toLowerCase() === lower);
+    org =
+      orgs.find((o) => o.alias.toLowerCase() === lower || o.username.toLowerCase() === lower) ??
+      orgs.find((o) => o.aliases?.some((a) => a.toLowerCase() === lower));
+    if (!org) {
+      const labelled = orgs.filter((o) => metadata[o.username]?.label?.trim().toLowerCase() === lower);
+      if (labelled.length > 1) {
+        throw new WidgetOrgError(
+          "org-not-found",
+          `Several orgs are labelled "${wanted}": use an alias instead (${labelled.map((o) => o.alias).join(", ")})`,
+        );
+      }
+      org = labelled[0];
+    }
     if (!org) throw new WidgetOrgError("org-not-found", `No authenticated org named "${wanted}"`);
   } else {
     org = orgs.find((o) => o.isDefaultUsername);
     if (!org) throw new WidgetOrgError("no-org", "No default org is set");
   }
 
-  const metadata = await getAllOrgMetadata();
   const target = org.alias || org.username;
   return { org, target, label: metadata[org.username]?.label || target };
 }

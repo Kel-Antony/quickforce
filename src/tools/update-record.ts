@@ -1,5 +1,6 @@
 import { Tool } from "@raycast/api";
 import {
+  assertWritableObject,
   convertFieldValues,
   describeObject,
   displayValue,
@@ -27,6 +28,7 @@ async function plan(input: Input) {
   if (!id) throw new Error("That doesn't look like a Salesforce record ID.");
   const target = await resolveWriteTarget(input.org);
   const object = await objectForId(target.org, target.conn, id);
+  assertWritableObject(object.name);
   const description = await describeObject(target.org, target.conn, object.name);
   const values = convertFieldValues(description, input.fields, "update");
   const nameFields = NAME_FIELDS.filter((n) => description.fields.some((f) => f.name === n));

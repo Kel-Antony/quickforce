@@ -94,7 +94,7 @@ Two ways to reach Salesforce:
 | `my-day:closed-status:<username>`           | `{ value, fetchedAt }`, 7-day TTL, Task status API name         | username     | My Day, on Mark Complete only                                              |
 | `org-type:<username>`                       | `{ value, fetchedAt }`, 7-day TTL, e.g. "Developer Edition"     | username     | AI tools (`withToolOrg`)                                                   |
 
-Raycast `Cache` namespace `ai-describe` holds the AI tools' global describe and object describes (`global:<username>`, `describe2:<username>:<object>`) for 24 hours. It's a cache, not LocalStorage, because describes are large.
+Raycast `Cache` namespace `ai-describe` holds the AI tools' global describe and object describes (`global:<username>`, `describe3:<username>:<object>`) for 24 hours. Bump the `describeN` prefix when the cached shape changes, so old entries aren't reused. It's a cache, not LocalStorage, because describes are large.
 
 Some entries are keyed by username and some by alias. If a user renames an alias, their query history, recent records and picklist cache no longer match that org. Use **username** for anything new.
 
@@ -154,7 +154,7 @@ All have `interval: "15m"` and an `org` text preference (blank = the default org
 
 **Shared helpers in `src/lib/widget-org.ts`:**
 
-- `resolveWidgetOrg(pref)` returns `{ org, target, label }`, or throws `no-org` / `org-not-found`.
+- `resolveWidgetOrg(pref)` returns `{ org, target, label }`, or throws `no-org` / `org-not-found`. It matches, ignoring case, the first alias or username, then any alias, then a QuickForce label (a label shared by several orgs is refused). The AI tools use it too, and they return the label as `org`, so the label must resolve.
 - `classifyWidgetError` and `describeWidgetError` map errors to `auth-expired`, `offline` (timeouts count as offline) or `other`.
 - `runWidgetAction` shows a toast when a click fails.
 - `openManageOrgs` launches `list-orgs`.
@@ -186,10 +186,13 @@ All have `interval: "15m"` and an `org` text preference (blank = the default org
 
 - **Tools:** `list-orgs`, `search-objects`, `describe-object`, `run-soql` (also Tooling API), `search-records`, `get-record` (object from the ID prefix), `find-users`, `get-login-history`, `get-org-limits`, `get-failed-jobs`, `get-setup-changes`, `get-trust-status`.
 - **Shared code:** `src/lib/ai-tools.ts`. `withToolOrg(org, fn)` resolves the org like widgets do (blank = default), connects, runs `fn` with a 20 s timeout and returns `{ org, username, userId, orgType, instanceUrl, ...result }`. `userId` is the signed-in user (cached `getCurrentUserId`), so the AI can answer "my" questions with `OwnerId`. Errors are rethrown as plain sentences (`toolErrorMessage`); query errors keep Salesforce's error code (`salesforceErrorText`), because the model needs it to fix the query.
-- **Read tools:** `prepareReadOnlyQuery` accepts one `SELECT` only (no semicolons, no `FOR UPDATE/VIEW/REFERENCE`) and adds `LIMIT 200` when the outer query has no LIMIT or OFFSET, except to aggregate queries: `SELECT COUNT() … LIMIT n` returns at most n (checked on FlwDevOrg), so a LIMIT would cap counts at 200. A `COUNT()` query returns `{ count }`. Results are cut to 200 rows, text to 500 characters, child subqueries to 20 rows.
+- **Read tools:** `prepareReadOnlyQuery` accepts one `SELECT` only (no semicolons, no `FOR UPDATE/VIEW/REFERENCE`; these checks ignore quoted text, so `INCLUDES ('A;B')` works) and adds `LIMIT 200` when the outer query has no LIMIT or OFFSET, except to aggregate queries: `SELECT COUNT() … LIMIT n` returns at most n (checked on FlwDevOrg), so a LIMIT would cap counts at 200. A `COUNT()` query returns `{ count }`. Results are cut to 200 rows, text to 500 characters, child subqueries to 20 rows.
 - `describe-object` leaves out platform noise (system fields such as `SystemModstamp`, and child relationships for sharing, history, feeds and files) unless a field filter is given, to keep the model's context small.
-- `get-trust-status` doesn't connect to the org first, so it still answers during an outage (it uses the cached instance name).
+- `get-trust-status` throws "status is unknown (not all clear)" when status.salesforce.com can't be reached (`getOrgTrustAlerts` returns `trustError`), instead of an empty, all-clear list. It also doesn't connect to the org first, so it still answers during an outage (it uses the cached instance name).
 - **Write tools:** `create-record`, `update-record`, `freeze-user` (freeze or unfreeze), `reset-password` (same `resetUserPassword` as Manage Users), and `open-in-salesforce` (frontdoor; no confirmation since it changes nothing). No deletes, deploys, Apex or permission changes.
+  - **Protected objects** (`assertWritableObject`, from the 2026-12-14 review): create and update refuse users, permissions, sharing, licences and setup objects (`User*`, `*Permission*`, `*License*`, `*Share`, `Setup*`, `Auth*`, `Profile`, `Group`, `GroupMember`, `Organization` and others). Custom `__c` objects are always allowed. Without it, the AI could grant a permission set, or change a user's email and then reset their password.
+  - **`open-in-salesforce` paths** must be `/lightning/...` with no `..`, `%` or backslash. Any same-site path used to be allowed, which let it open Login As (`/servlet/servlet.su`) or log the user out without a confirmation.
+  - **Picklists:** describes keep every active value; `describe-object` shows the first 50 plus `picklistValueCount`. Writes accept only listed values even for unrestricted picklists (most standard ones are), so an AI typo can't save a junk value.
   - Each write tool exports `confirmation` and builds the same `plan(input)` for it and for the tool. Our confirmation never returns `undefined`: if the plan fails or the org is blocked, it still returns a confirmation that says so, and the tool then throws. Returning `undefined` would let a write run unconfirmed if the second plan succeeded.
   - `resolveWriteTarget` blocks production unless the extension preference `allowAiProductionChanges` (checkbox, off by default) is on. An org whose type couldn't be read ("Unknown") counts as production. The org row reads "⚠️ PRODUCTION: <label>" when allowed.
   - Field values arrive as text (`FieldValue[]`) and `convertFieldValues` checks the field exists and is createable/updateable, then converts booleans, numbers, dates, IDs and picklist values (case-insensitive match to the real value). Update confirmations show `old → new`.

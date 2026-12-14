@@ -22,9 +22,14 @@ export default async function tool(input: Input = {}) {
   } catch (error) {
     throw new Error(toolErrorMessage(error, input.org));
   }
-  const { instanceName, alerts } = await getOrgTrustAlerts(org.target, org.org.username);
+  const { instanceName, alerts, trustError } = await getOrgTrustAlerts(org.target, org.org.username);
   if (!instanceName) {
     throw new Error(`Couldn't find the Salesforce instance for org "${org.label}", so Trust couldn't be checked.`);
+  }
+  if (trustError) {
+    throw new Error(
+      `Couldn't reach status.salesforce.com to check ${instanceName}, so Salesforce's status is unknown (not all clear). Check ${trustInstanceUrl(instanceName)}.`,
+    );
   }
   return {
     org: org.label,

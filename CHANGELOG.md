@@ -12,7 +12,7 @@
 - **My Deals widget** - Your open opportunities closing this month, past-due ones first, with their amounts. Push a close date out a week from the card.
 - **Ask Raycast AI** - Type `@quickforce` in Raycast AI to ask about your orgs in plain language: run read-only SOQL, describe objects and fields, search and fetch records, look up users and login history, and check limits, failed Apex jobs, Setup changes and Salesforce Trust status. It can also create and update records, freeze or unfreeze users, reset passwords and open pages in Salesforce, with a confirmation that Raycast shows according to your AI permission settings. Changes to production orgs are off unless you turn on **Allow AI to Change Production Orgs**.
 - **Pending Approvals command** - Approve or reject with an optional comment. The widget's "with Comment" actions open it.
-- Each widget has an **Org** setting to watch a specific org instead of the sf CLI default.
+- Each widget has an **Org** setting to watch a specific org instead of the sf CLI default, by alias, username or QuickForce label.
 
 ### Changed
 
