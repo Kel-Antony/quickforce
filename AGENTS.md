@@ -4,7 +4,7 @@ Read this before changing anything. It explains how the extension actually works
 
 ## 1. What this is
 
-QuickForce is a Raycast extension for Salesforce ("QuickForce - Salesforce Toolkit", slug `quickforce-salesforce-toolkit`, author `kelant`). It's live in the Raycast Store. It's TypeScript and React on the Raycast API, and it's macOS-only: Windows was removed from `platforms` on 2026-12-14 until the sf CLI works there (section 12).
+QuickForce is a Raycast extension for Salesforce ("QuickForce - Salesforce Toolkit", slug `quickforce-salesforce-toolkit`, author `kelant`). It's live in the Raycast Store. It's TypeScript and React on the Raycast API, and it runs on macOS and Windows (Windows was off from 2026-12-14 until the sf CLI fix in section 12 was tested, and back on the same day).
 
 - **Repo:** https://github.com/Kel-Antony/quickforce (owner Kel-Antony). Work on branches and open PRs into `main`.
 - **Store copy:** `extensions/quickforce-salesforce-toolkit` in `raycast/extensions`. Raycast staff sometimes commit to it directly (dependency and security bumps, description rewrites). Run `npx ray pull-contributions` before every publish, or their changes get overwritten.
@@ -19,7 +19,7 @@ QuickForce is a Raycast extension for Salesforce ("QuickForce - Salesforce Toolk
 4. **Escape everything that goes into SOQL or SOSL.** Use `escapeSoqlString`, `escapeSoqlLike` or `escapeSoslSearchTerm`, and check IDs with `isSalesforceId`. These helpers are private to `sfdx.ts`, so export them before using them elsewhere instead of copying them.
 5. **Ask before anything that changes Salesforce data.** Every user action that writes (freeze, deactivate, reset password, Login As, logout) asks with `confirmAlert` first. Keep that for new ones.
 6. **Don't change what's stored in LocalStorage** (key names or value shapes, section 6) without a migration. Users already have data saved in the old format.
-7. **Keep Windows in mind:** it's off for now, but use `cmdShortcut()` or `platformShortcut()` for keyboard shortcuts, not macOS-only modifiers.
+7. **Keep Windows working:** use `cmdShortcut()` or `platformShortcut()` for keyboard shortcuts, not macOS-only modifiers, and run the CLI only through `sfCli()` (section 12).
 8. **Before saying a change is done:** run `npm run build` and `npm run lint`, both must pass, and run Prettier (`printWidth` 120). Test against a dev org or sandbox, never production.
 9. **Don't commit** `raycast-env.d.ts` (generated), `node_modules`, or `planning/` (internal notes).
 
@@ -34,7 +34,7 @@ QuickForce has **no login of its own**. It reads and reuses the orgs the **Sales
 - **Who reads them:**
   - `@salesforce/core` (`AuthInfo`, `Org`, `StateAggregator`) reads these files directly; no CLI process involved.
   - `Org.refreshAuth()` refreshes expired access tokens with the stored refresh token and writes them back. When the refresh token itself has expired, every call fails with `expired access/refresh token`, and the user must sign in again.
-- **Adding an org (Add Org form, opened from Manage Salesforce Orgs)** runs `sf org login web --instance-url <url> --alias <alias> --json`. That opens the browser sign-in, and the CLI saves the login. Afterwards QuickForce saves its own display settings (label, color, section, "Open To") against the username. Non-developers never type a command, **but the Salesforce CLI must be installed**. When it can't be found, `resolveSfPath` throws `SfCliNotFoundError`, and Add Org shows a "Salesforce CLI Not Installed" toast with a download action (`SALESFORCE_CLI_INSTALL_URL`).
+- **Adding an org (Add Org form, opened from Manage Salesforce Orgs)** runs `sf org login web --instance-url <url> --alias <alias> --json`. That opens the browser sign-in, and the CLI saves the login. Afterwards QuickForce saves its own display settings (label, color, section, "Open To") against the username. Non-developers never type a command, **but the Salesforce CLI must be installed**. When it can't be found, `resolveSf` throws `SfCliNotFoundError`, and Add Org shows a "Salesforce CLI Not Installed" toast with a download action (`SALESFORCE_CLI_INSTALL_URL`).
   - Allowed login hosts: `login.salesforce.com`, `test.salesforce.com`, or `*.my.salesforce.com` (custom).
 - **Listing orgs (`listOrgs()`):**
   - `AuthInfo.listAllAuthorizations()` provides the list. It includes orgs whose login has expired, with no status.
@@ -271,13 +271,13 @@ Store screenshots go in `metadata/`.
 
 ## 11. Known issues (not fixed; flag them, don't silently change behavior)
 
-- **Windows and the CLI:** probably broken, so Windows is off in `platforms` (2026-12-14). Turn it back on only after the fix is tested on Windows. Section 12 has the full write-up and the proposed fix.
+- **Windows:** on again (2026-12-14) after the CLI fix passed in Raycast for Windows (section 12). The widgets, the menu bar command and the AI tools haven't been tried there yet.
 - **`runSOQL` hides Salesforce error codes** (section 5).
 - **Scratch orgs signed in with `sf org login web`** (not created from a Dev Hub on this machine) have no `isScratchOrg` in their auth file, so they only get expiry tags when placed in the "Scratch Orgs" section, and then only if the auth file has an expiration date.
 
-## 12. Deferred: making the sf CLI work on Windows
+## 12. Making the sf CLI work on Windows
 
-**Status:** not fixed, and not tested on Windows. There's no Windows machine to test with yet (decided 2026-12-13). Don't ship a change here without testing it on real Windows.
+**Status:** fixed and tested on Windows, in Raycast for Windows too (2026-12-14, below). Windows is back in `platforms`.
 
 ### The problem
 
@@ -292,36 +292,36 @@ Store screenshots go in `metadata/`.
   - **`shell: true` is not an option.** It sends the arguments through `cmd.exe`, which can't be escaped safely, and some arguments are user input (alias, login URL).
 - **Also:** `SF_CANDIDATE_PATHS` only lists macOS and Linux locations.
 
-### What breaks on Windows
+### What broke on Windows (before the fix)
 
 Everything that goes through `sfCli()`:
 
-- **Add Org** (`sf org login web`). Worse, it now shows the **"Salesforce CLI Not Installed"** toast even when the CLI is installed, because `resolveSfPath` throws `SfCliNotFoundError` on `ENOENT`.
+- **Add Org** (`sf org login web`). Worse, it now shows the **"Salesforce CLI Not Installed"** toast even when the CLI is installed, because the old `resolveSfPath` threw `SfCliNotFoundError` on `ENOENT`.
 - **Logout** (`sf org logout`)
 - **Set as Default Org** (`sf config set target-org`)
 - **Installed packages** in Org Details (`sf package installed list`)
 
 Most things should still work, because they go through `@salesforce/core` instead of the CLI: listing orgs, finding the default org (`ConfigAggregator`), all queries, search, user actions, Create Record, opening orgs (frontdoor bridge), and the widgets.
 
-### Proposed fix
+### The fix (in `sfdx.ts`, 2026-12-14)
 
-Keep it inside `resolveSfPath()` / `sfCli()` so no caller changes.
+`resolveSf()` returns `{ command, prefixArgs }` and caches it; `sfCli()` runs `execFile(command, [...prefixArgs, ...args], { windowsHide: true })`, never with a shell. macOS and Linux are unchanged (`prefixArgs` is empty). On Windows, `resolveWindowsSf()` looks for `sf.cmd` in this order: `%LOCALAPPDATA%\sf\client\bin` (the auto-updated copy, which `sf.cmd` itself prefers), `where.exe sf`, `%ProgramFiles%\sf\bin`, `%ProgramFiles(x86)%\sf\bin`, `%APPDATA%\npm`. From each it works out the real entry point and runs `node.exe --no-deprecation <run.js>`, as `sf.cmd` does:
 
-1. **macOS and Linux:** leave the current behaviour as it is.
-2. **Windows (`process.platform === "win32"`): find the `sf.cmd` file.**
-   - Run `execFile("where.exe", ["sf"])`. The arguments are fixed, with no user input.
-   - Also check these locations directly: `%ProgramFiles%\sf\bin\sf.cmd`, `%LOCALAPPDATA%\sf\client\bin\sf.cmd` and `%APPDATA%\npm\sf.cmd`.
-3. **Work out the CLI's real entry point from where that file is,** instead of running the `.cmd`:
-   - **Installer:** the client is at `<root>\client` (prefer the auto-updated `%LOCALAPPDATA%\sf\client` if it exists). Run `<client>\bin\node.exe` with `<client>\bin\run` (or `run.js`).
-   - **npm:** run `<npm prefix>\node_modules\@salesforce\cli\bin\run.js` with a `node.exe` found on PATH (`where.exe node`).
-4. **Run it with no shell:** `execFile(nodeExe, [runScript, ...args], { shell: false })`. The arguments go straight to Node, and no shell ever sees them.
-5. **Cache the result.** Change `resolveSfPath` to return `{ command, prefixArgs }` and cache that, like `resolvedSfPath` today. Throw `SfCliNotFoundError` only when none of the above is found.
-6. **Never fall back to `shell: true` with user arguments.**
+- **Installer:** `<root>\bin\sf.cmd` → `<root>\client\bin\node.exe` and `run.js`. The updated copy has the same `client\bin` layout.
+- **npm:** `<prefix>\sf.cmd` → `<prefix>\node_modules\@salesforce\cli\bin\run.js`, with `node.exe` from `where.exe node` or `%ProgramFiles%\nodejs`.
 
-### To check on a real Windows machine before shipping
+It checks files with `existsSync` instead of running `sf --version`, so finding the CLI costs nothing. If nothing is found it throws `SfCliNotFoundError`.
 
-- The exact entry file names (`run` or `run.js`) for both the installer and npm installs, on the current CLI version.
-- That the auto-update folder is chosen when it exists.
-- Add Org end to end: the browser opens, the login is saved, and the org appears in the list.
-- Logout, Set as Default (⌘⇧D, which is Ctrl+Shift+D on Windows) and the installed packages list.
-- That a missing CLI still shows the "Salesforce CLI Not Installed" toast.
+### Tested on Windows 11 (ARM64, x64 builds, in Parallels), 2026-12-14
+
+With the official installer (CLI 2.161.16) and with `npm install -g @salesforce/cli` (each tested alone), and with a copy in `%LOCALAPPDATA%\sf\client` (picked first): the CLI runs, aliases containing `&` and quotes reach it as one argument and run nothing, and with no CLI the error is `SfCliNotFoundError`. Each call takes about 5 s in that VM (x64 emulation). macOS still works (installed packages from a Developer Edition org).
+
+Note: Windows resets `ProgramFiles` for 64-bit programs, so to hide it in a test set `ProgramW6432` too.
+
+### Raycast for Windows (2.16.2, Microsoft Store build), 2026-12-14
+
+- **Raycast strips the environment.** Extensions get about 20 variables: `HOME`, `LOCALAPPDATA`, `PATH`, `TEMP` and Raycast's own, but **no `ProgramFiles`, `APPDATA`, `USERPROFILE` or `SystemRoot`**, and a short PATH without the CLI. That is why the first attempt said "Salesforce CLI Not Installed". `windowsFolders()` falls back to the standard folders (from `os.homedir()` and the system drive), and `windowsCliEnv()` gives the CLI process those variables back, because Node and the CLI need `SystemRoot` and `USERPROFILE` on Windows. Raycast's own Node is ARM64 here, from its package in `C:\Program Files\WindowsApps`.
+- **Passed in Raycast:** Add Org (browser sign-in, org listed), Set as Default (Ctrl+Shift+D), Org Details with installed packages, Logout (org removed; the CLI also clears `target-org`), and the "Salesforce CLI Not Installed" toast.
+- **`ray develop` is unreliable on Windows:** the first build works, then it fails with esbuild's "The service was stopped" on a rebuild, and sometimes on start. It also needs `-I` when run without a terminal. Workaround: stop it and run `npx ray build -I -e dev -o "%USERPROFILE%\.config\raycast\extensions\quickforce-salesforce-toolkit"`; Raycast reads the new build the next time a command opens.
+- **Not tried on Windows yet:** the widgets, the menu bar command, the AI tools and the other commands (they don't use the CLI).
+- **Test setup:** `prlctl exec "Windows 11" --current-user …` runs commands in the Parallels VM; the Mac home folder is `Z:` there. A copy of the extension with `"Windows"` added to `platforms` lives at `C:\Users\kelant\Dev\quickforce`.
