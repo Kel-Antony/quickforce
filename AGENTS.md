@@ -198,7 +198,7 @@ All have `interval: "15m"` and an `org` text preference (blank = the default org
   - Field values arrive as text (`FieldValue[]`) and `convertFieldValues` checks the field exists and is createable/updateable, then converts booleans, numbers, dates, IDs and picklist values (case-insensitive match to the real value). Update confirmations show `old → new`.
   - **Raycast decides whether a confirmation is shown, not the extension.** Under the user's AI permission mode **Auto** (the default on paid plans), and with **Always Allow** or an always-allowed tool, Raycast runs the tool without showing it. In the 2026-12-13 Raycast AI test, create and update ran with no confirmation even though `confirmation` was built and exported. So the confirmation is a courtesy, and the real guard is in the tools: production is blocked in code (`resolveWriteTarget`), fields are checked, and nothing deletes. Don't rely on the confirmation for safety, and tell users to pick **Ask** if they want every change confirmed.
   - Freeze and reset refuse the signed-in user, and `resolveOneUser` refuses to guess between several matches.
-  - Tested on FlwDevOrg 2026-12-13: create and update on a QF Test lead, every confirmation, the production block, open in Salesforce, freeze and unfreeze (Alfred Odhiambo) and reset password (Alfred, `LastPasswordChangeDate` set). Salesforce refuses to freeze its built-in users (Security User: "You cannot edit this field").
+  - Tested on FlwDevOrg 2026-12-13: create and update on a QF Test lead, every confirmation, the production block, open in Salesforce, freeze and unfreeze, and reset password (`LastPasswordChangeDate` set), on an ordinary test user. Salesforce refuses to freeze its built-in users (Security User: "You cannot edit this field").
 - Tried in Raycast AI on 2026-12-13 (Pro account): all 7 TESTING.md prompts picked the right tool. That run found the COUNT() LIMIT bug and the "my" gap.
 - **Evals** (`npx ray evals`, needs `npx ray login`): Raycast's AI answers each prompt, but tools never run: every tool the AI might call needs `mocks` in the eval, keyed by tool name, or the eval fails with "No mock data provided". Mocks are made-up data (package.json is published). A mock that's an array gets no output at all, which is why `list-orgs` returns `{ orgs }`. Give each object its own describe mock: the AI treats a wrong object's fields as an error. Every eval has a fallback `search-objects` mock because the AI sometimes calls it first. 14/14 passed three runs in a row on 2026-12-13.
 
@@ -257,9 +257,15 @@ planning/        internal plans, not committed
 
 **Publishing:**
 
+`ray publish` copies **every file in the folder** (it ignores `.gitignore`; it skips only `.git`, `.github`, `node_modules` and `raycast-env.d.ts`) and refuses to run with uncommitted changes. Raycast doesn't allow agent files in the Store (`AGENTS.md`, `CLAUDE.md`, plans, notes), and its review bot fails the PR for them. So never publish from this checkout. Publish from a temporary worktree where they're removed:
+
 1. Merge to `main`.
-2. Run `npx ray pull-contributions`.
-3. Run `npm run publish`. This opens or updates the PR in `raycast/extensions`.
+2. `git worktree add -B store-publish ../quickforce-publish main`, then in `../quickforce-publish`: `git rm -q AGENTS.md CLAUDE.md && git commit -m "Leave agent files out of the Store"` and `npm ci`.
+3. In that worktree run `npx ray pull-contributions`. If it conflicts, keep our side (`git checkout --ours`) unless the Store change is new, then `git merge --continue`. Bring any real Store change back to `main` too.
+4. In that worktree run `npm run publish`. This opens or updates the PR in `raycast/extensions`. Check its Greptile review and checks.
+5. `git worktree remove ../quickforce-publish`. Keep the `store-publish` branch only if `main` needs its merge commits.
+
+The first sign-in asks for GitHub access in a terminal (device code). If syncing the fork fails with "without `workflow` scope", click **Sync fork → Update branch** on `github.com/<you>/raycast-extensions` and run it again.
 
 Store screenshots go in `metadata/`.
 
